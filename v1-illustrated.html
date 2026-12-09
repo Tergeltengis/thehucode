@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Code the Steppe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Oswald:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #f4e6c8;
+    --gold: #e8b54a;
+    --ember: #d2611f;
+    --blood: #7a1d12;
+    --night: #120b07;
+    --mono: "Space Mono", ui-monospace, Menlo, monospace;
+    --display: "Oswald", Impact, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--night); color: var(--ink); font-family: var(--mono); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  /* ---------- atmosphere ---------- */
+  #bg { position: fixed; inset: 0; transition: background 1.2s ease; }
+  body[data-stop="0"] #bg, body[data-stop="intro"] #bg { background: radial-gradient(ellipse at 65% 40%, #7a3a14 0%, #3a1a0b 45%, #120b07 100%); }
+  body[data-stop="1"] #bg { background: radial-gradient(ellipse at 65% 40%, #2f2a5a 0%, #1a1230 45%, #0b0710 100%); }
+  body[data-stop="2"] #bg { background: linear-gradient(#1b2a3f, #0b0f18); }
+  body[data-stop="outro"] #bg { background: radial-gradient(ellipse at 50% 30%, #3b5d86 0%, #13233a 60%, #070b12 100%); }
+  #dust { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #grain {
+    position: fixed; inset: -50%; pointer-events: none; z-index: 6; opacity: .09;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation: grain 1s steps(4) infinite;
+  }
+  @keyframes grain { 0%{transform:translate(0,0)} 25%{transform:translate(-3%,2%)} 50%{transform:translate(2%,-3%)} 75%{transform:translate(-2%,-2%)} }
+  .vignette { position: fixed; inset: 0; pointer-events: none; z-index: 4; box-shadow: inset 0 0 220px 60px rgba(0,0,0,.85); }
+
+  /* ---------- header ---------- */
+  header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between;
+    padding: 22px 32px; pointer-events: none;
+  }
+  header > * { pointer-events: auto; }
+  .logo { font-family: var(--display); font-size: 22px; letter-spacing: .25em; color: var(--ink); }
+  .logo b { color: var(--gold); }
+  .steps { display: flex; gap: 28px; font-size: 11px; letter-spacing: .2em; text-transform: uppercase; opacity: .55; transition: opacity .4s; }
+  body[data-stop="intro"] .steps, body[data-stop="outro"] .steps { opacity: 0; }
+  .steps span { display: flex; align-items: center; gap: 8px; }
+  .steps span::before { content: ""; width: 8px; height: 8px; border: 1px solid var(--ink); transform: rotate(45deg); }
+  .steps span.on { color: var(--gold); opacity: 1; }
+  .steps span.on::before, .steps span.done::before { background: var(--gold); border-color: var(--gold); }
+  .tools { display: flex; gap: 10px; }
+  .pill { border: 1px solid rgba(244,230,200,.4); border-radius: 99px; padding: 6px 14px; font-size: 11px; letter-spacing: .15em; text-transform: uppercase; }
+  .pill:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* ---------- scenes ---------- */
+  .scene { position: fixed; inset: 0; z-index: 2; opacity: 0; visibility: hidden; transition: opacity 1s ease, visibility 1s; }
+  .scene.show { opacity: 1; visibility: visible; }
+  .scene svg { position: absolute; }
+
+  /* intro / outro */
+  .center { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; z-index: 10; padding: 24px; }
+  .kicker { font-size: 12px; letter-spacing: .4em; text-transform: uppercase; color: var(--gold); margin-bottom: 18px; }
+  h1 { font-family: var(--display); font-weight: 700; font-size: clamp(56px, 11vw, 160px); line-height: .9; letter-spacing: .04em; text-transform: uppercase;
+       background: linear-gradient(180deg, #fff3d6 0%, #e8b54a 55%, #8a4a17 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+       filter: drop-shadow(0 6px 30px rgba(232,181,74,.25)); }
+  .lede { max-width: 560px; margin: 26px auto 36px; line-height: 1.7; font-size: 14px; opacity: .85; }
+  .cta { display: inline-flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .btn {
+    font-family: var(--display); font-size: 20px; letter-spacing: .12em; text-transform: uppercase;
+    padding: 14px 36px; border: 2px solid var(--ink); border-radius: 99px; transition: all .25s;
+  }
+  .btn:hover { background: var(--ink); color: var(--night); }
+  .btn.ghost { border-color: rgba(244,230,200,.35); font-size: 15px; padding: 14px 26px; }
+  .intro-mtn { bottom: 0; left: 0; width: 100%; height: 55%; opacity: .7; }
+
+  /* ---------- lesson UI ---------- */
+  .lesson {
+    position: fixed; left: 0; bottom: 0; z-index: 12; width: min(640px, 100%);
+    opacity: 0; transform: translateY(20px); transition: all .6s ease .3s; pointer-events: none;
+  }
+  .lesson.show { opacity: 1; transform: none; pointer-events: auto; }
+  .dialog { padding: 0 30px 18px; font-size: 17px; line-height: 1.85; min-height: 86px; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+  .dialog .caret { display: inline-block; width: 9px; height: 1em; background: var(--gold); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .tab { background: rgba(120, 60, 20, .55); backdrop-filter: blur(6px); padding: 14px 30px; color: var(--gold); font-size: 15px; letter-spacing: .05em;
+         border-bottom: 3px solid rgba(232,181,74,.35); display: flex; justify-content: space-between; }
+  .tab small { opacity: .6; font-size: 11px; letter-spacing: .2em; align-self: center; }
+  .editor { display: flex; background: linear-gradient(90deg, rgba(20,10,4,.82), rgba(20,10,4,.35)); backdrop-filter: blur(4px); font-size: 15px; line-height: 2; }
+  .gutter { background: rgba(232,181,74,.85); color: rgba(40,20,5,.55); text-align: right; padding: 12px 10px; min-width: 52px; user-select: none; }
+  .gutter div.cur { color: #2a1405; font-weight: 700; }
+  .code { padding: 12px 24px 16px; white-space: pre; overflow-x: auto; flex: 1; }
+  .code .ln { color: rgba(244,230,200,.42); }
+  .code .ln.cur { color: #fff; font-weight: 700; }
+  .code .cm { color: var(--gold); }
+  .code .hl { color: #fff; }
+  .slot {
+    font: inherit; color: var(--gold); background: rgba(232,181,74,.12); border: 0; border-bottom: 2px dashed var(--gold);
+    padding: 0 4px; min-width: 4ch; outline: none; caret-color: #fff;
+  }
+  .slot.ok { border-bottom-style: solid; color: #b8ff9a; border-color: #b8ff9a; background: rgba(160,255,120,.1); }
+  .slot.bad { animation: shake .4s; border-color: #ff6a4a; }
+  @keyframes shake { 20%,60% { transform: translateX(-5px); } 40%,80% { transform: translateX(5px); } }
+  .help { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--gold); border-radius: 50%; color: var(--gold); font-size: 13px; font-weight: 700; margin-left: 10px; vertical-align: 1px; }
+  .help:hover { background: var(--gold); color: var(--night); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 24px 22px 76px; background: rgba(20,10,4,.55); font-size: 12px; }
+  .actions .lbl { opacity: .5; letter-spacing: .15em; text-transform: uppercase; margin-right: 4px; }
+  .chip { border: 1px solid rgba(232,181,74,.5); color: var(--gold); padding: 4px 12px; border-radius: 99px; }
+  .chip:hover { background: rgba(232,181,74,.18); }
+  .run { margin-left: auto; background: var(--gold); color: var(--night); font-weight: 700; padding: 6px 16px; border-radius: 4px; letter-spacing: .1em; }
+  .hint { padding: 0 24px 0 76px; background: rgba(20,10,4,.55); font-size: 12.5px; line-height: 1.7; color: #ffd98a; max-height: 0; overflow: hidden; transition: max-height .4s, padding .4s; }
+  .hint.open { max-height: 160px; padding-top: 8px; padding-bottom: 6px; }
+
+  #continue {
+    position: fixed; right: 40px; bottom: 44px; z-index: 15; opacity: 0; transform: translateY(14px); pointer-events: none; transition: all .5s;
+    background: rgba(0,0,0,.25); backdrop-filter: blur(4px);
+  }
+  #continue.show { opacity: 1; transform: none; pointer-events: auto; }
+
+  /* ---------- stop 1: morin khuur ---------- */
+  #fiddle { right: 12%; top: 50%; height: 92vh; transform: translateY(-46%) rotate(8deg); filter: drop-shadow(0 30px 40px rgba(0,0,0,.6)); cursor: pointer; }
+  #fiddle .string { stroke: #b9a27a; stroke-width: 1.6; transition: stroke .6s; }
+  #fiddle.alive .string { stroke: var(--gold); filter: drop-shadow(0 0 4px #ffcf66); }
+  @keyframes vibrate { 50% { transform: translateX(1.6px); } }
+  #fiddle .eye { fill: #2a1405; transition: fill .8s, filter .8s; }
+  #fiddle.alive .eye { fill: #ffcf66; filter: drop-shadow(0 0 6px #ffb020); }
+  #bow { transform-box: view-box; transition: opacity .6s; opacity: .35; }
+  #fiddle.alive #bow { opacity: 1; animation: bowing 2.4s ease-in-out infinite; }
+  @keyframes bowing { 50% { transform: translateX(-70px); } }
+  .glow-ring { opacity: 0; transition: opacity 1s; }
+  #fiddle.alive .glow-ring { opacity: 1; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  /* ---------- stop 2: deel ---------- */
+  #deel { right: 10%; top: 50%; height: 86vh; transform: translateY(-48%); filter: drop-shadow(0 30px 50px rgba(0,0,0,.7)); }
+  #deel .trim { transition: stroke-width .8s; }
+  #deel .shine { opacity: 0; }
+  #deel.stitched .shine { animation: sweep 2.2s ease .2s 1 forwards; }
+  @keyframes sweep { 0% { opacity: 0; transform: translateX(-500px); } 30% { opacity: .55; } 100% { opacity: 0; transform: translateX(500px); } }
+  .stitch-label { position: absolute; right: 12%; bottom: 7%; font-family: var(--display); letter-spacing: .3em; font-size: 14px; color: var(--gold); opacity: 0; transition: opacity .8s; }
+  #deel.stitched ~ .stitch-label { opacity: .9; }
+
+  /* ---------- stop 3: steppe ---------- */
+  #steppe { inset: 0; width: 100%; height: 100%; }
+  #steppe .sky { transition: opacity 2s; }
+  #steppe .sun { transition: transform 3s ease, opacity 2s; }
+  #steppe.alive .day { opacity: 1; }
+  #steppe .day { opacity: 0; }
+  #steppe.alive .sun { transform: translateY(-120px); }
+  .grass path { transform-box: fill-box; transform-origin: bottom; animation: sway 3s ease-in-out infinite; }
+  @keyframes sway { 50% { transform: skewX(-8deg); } }
+  .eagle { animation: soar 22s linear infinite; }
+  @keyframes soar { from { transform: translateX(-200px); } to { transform: translateX(1900px); } }
+  .eagle .wings { transform-box: fill-box; transform-origin: center; animation: flap 3s ease-in-out infinite; }
+  @keyframes flap { 50% { transform: scaleY(.6); } }
+  .gallop { animation: gallop linear infinite; }
+  @keyframes gallop { from { transform: translateX(-260px); } to { transform: translateX(1800px); } }
+  .bob { animation: bob .36s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-6px) rotate(-2deg); } }
+
+  /* ---------- video modal ---------- */
+  #modal { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.85); display: none; place-items: center; padding: 30px; }
+  #modal.open { display: grid; }
+  #modal .frame { width: min(1000px, 100%); aspect-ratio: 16/9; position: relative; }
+  #modal iframe { width: 100%; height: 100%; border: 0; }
+  #modal .x { position: absolute; top: -40px; right: 0; }
+
+  @media (max-width: 860px) {
+    .steps { display: none; }
+    #fiddle { right: -10%; height: 70vh; top: 30%; }
+    #deel { right: -6%; height: 56vh; top: 30%; }
+    .code { font-size: 12px; }
+    #continue { bottom: auto; top: 76px; right: 16px; }
+  }
+</style>
+</head>
+<body data-stop="intro">
+<div id="bg"></div>
+<div class="vignette"></div>
+<canvas id="dust"></canvas>
+<div id="grain"></div>
+
+<header>
+  <div class="logo">CODE <b>✦</b> STEPPE</div>
+  <nav class="steps"><span>Morin khuur</span><span>Deel</span><span>Steppe</span></nav>
+  <div class="tools">
+    <button class="pill" id="sound">Sound: on</button>
+    <button class="pill" id="watch">▶ Watch</button>
+  </div>
+</header>
+
+<!-- ============ INTRO ============ -->
+<section class="scene show" id="s-intro">
+  <svg class="intro-mtn" viewBox="0 0 1600 500" preserveAspectRatio="none">
+    <path d="M0 500 L0 300 L180 170 L320 260 L520 90 L700 240 L860 150 L1040 280 L1240 120 L1420 230 L1600 160 L1600 500Z" fill="#1d0e06"/>
+    <path d="M0 500 L0 380 L240 280 L420 350 L640 250 L880 360 L1100 270 L1320 360 L1600 300 L1600 500Z" fill="#0f0704"/>
+  </svg>
+  <div class="center">
+    <div>
+      <div class="kicker">A coding journey inspired by The HU</div>
+      <h1>Code the<br/>Steppe</h1>
+      <p class="lede">Three stops. Three lines of code. Wake the horse head fiddle, stitch the warrior's deel, and release a herd across the endless steppe.</p>
+      <div class="cta">
+        <button class="btn" id="start">Begin the ride</button>
+        <button class="btn ghost" id="watch2">▶ Watch the video</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STOP 1: MORIN KHUUR ============ -->
+<section class="scene" id="s-0">
+  <svg id="fiddle" viewBox="0 0 400 940" title="Click to play again">
+    <defs>
+      <linearGradient id="wood" x1="0" x2="1">
+        <stop offset="0" stop-color="#3a1a08"/><stop offset=".45" stop-color="#8a4a1c"/><stop offset="1" stop-color="#2a1205"/>
+      </linearGradient>
+      <linearGradient id="face" x1="0" x2="1">
+        <stop offset="0" stop-color="#5a2a0e"/><stop offset=".5" stop-color="#b86a2a"/><stop offset="1" stop-color="#4a2008"/>
+      </linearGradient>
+      <radialGradient id="halo"><stop offset="0" stop-color="#ffcf66" stop-opacity=".5"/><stop offset="1" stop-color="#ffcf66" stop-opacity="0"/></radialGradient>
+    </defs>
+    <circle class="glow-ring" cx="200" cy="740" r="190" fill="url(#halo)"/>
+    <!-- horse head -->
+    <g>
+      <path d="M214 176 C214 132 206 104 188 86 C172 70 148 74 134 66 C122 58 124 44 138 40 C158 34 172 30 182 22 L186 4 L196 20 L204 6 L208 24 C226 32 240 54 240 86 C240 120 232 150 226 176 Z" fill="url(#wood)" stroke="#1a0a03" stroke-width="2"/>
+      <path d="M210 30 C224 50 230 80 226 120 M218 34 C232 60 236 90 232 130" stroke="#d99a4a" stroke-width="2" fill="none" opacity=".6"/>
+      <circle class="eye" cx="170" cy="50" r="4.5"/>
+      <path d="M140 52 C146 56 152 56 156 54" stroke="#1a0a03" stroke-width="2" fill="none"/>
+    </g>
+    <!-- neck & pegs -->
+    <rect x="188" y="170" width="28" height="470" rx="4" fill="url(#wood)"/>
+    <rect x="150" y="214" width="104" height="10" rx="5" fill="#5a2a0e"/><circle cx="150" cy="219" r="9" fill="#8a4a1c"/>
+    <rect x="150" y="262" width="104" height="10" rx="5" fill="#5a2a0e"/><circle cx="254" cy="267" r="9" fill="#8a4a1c"/>
+    <!-- body -->
+    <path d="M110 620 L294 620 L318 900 L86 900 Z" fill="url(#face)" stroke="#1a0a03" stroke-width="3"/>
+    <path d="M118 632 L286 632 L306 888 L98 888 Z" fill="none" stroke="#e8b54a" stroke-width="1.5" opacity=".5"/>
+    <path d="M150 700 q10 -14 20 0 q-10 14 -20 0 M234 700 q10 -14 20 0 q-10 14 -20 0" fill="#1a0a03"/>
+    <!-- ulzii knot carving -->
+    <g transform="translate(202 800)" stroke="#e8b54a" stroke-width="2" fill="none" opacity=".6">
+      <rect x="-20" y="-20" width="40" height="40" transform="rotate(45)"/><path d="M-14 -14 L14 14 M14 -14 L-14 14"/>
+    </g>
+    <rect x="166" y="850" width="72" height="8" fill="#e8b54a" opacity=".8"/>
+    <!-- strings -->
+    <line class="string" id="str1" x1="197" y1="219" x2="190" y2="854"/>
+    <line class="string" id="str2" x1="207" y1="267" x2="214" y2="854"/>
+    <!-- bow -->
+    <g id="bow">
+      <path d="M40 740 Q200 708 360 740" stroke="#3a1a08" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M48 744 L352 744" stroke="#f4e6c8" stroke-width="2" opacity=".9"/>
+    </g>
+  </svg>
+</section>
+
+<!-- ============ STOP 2: DEEL ============ -->
+<section class="scene" id="s-1">
+  <svg id="deel" viewBox="0 0 500 700">
+    <defs>
+      <linearGradient id="cloth" x1="0" x2="1" y1="0" y2="1">
+        <stop offset="0" stop-color="#2b3c86"/><stop offset=".55" stop-color="#1a2460"/><stop offset="1" stop-color="#0d1238"/>
+      </linearGradient>
+      <pattern id="pat-plain" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="#3a2a20"/></pattern>
+      <pattern id="pat-ulzii" width="24" height="24" patternUnits="userSpaceOnUse">
+        <rect width="24" height="24" fill="#7a1d12"/>
+        <path d="M12 3 L21 12 L12 21 L3 12Z M7.5 7.5 L16.5 16.5 M16.5 7.5 L7.5 16.5" fill="none" stroke="#e8b54a" stroke-width="1.8"/>
+      </pattern>
+      <pattern id="pat-khee" width="20" height="14" patternUnits="userSpaceOnUse">
+        <rect width="20" height="14" fill="#7a1d12"/>
+        <path d="M1 12 V2 H13 V9 H6 V5 H10" fill="none" stroke="#e8b54a" stroke-width="1.8"/>
+      </pattern>
+      <pattern id="pat-cloud" width="26" height="18" patternUnits="userSpaceOnUse">
+        <rect width="26" height="18" fill="#7a1d12"/>
+        <path d="M3 13 a5 5 0 0 1 10 0 a3 3 0 0 1 -6 0 M13 13 a5 5 0 0 1 10 0 a3 3 0 0 1 -6 0" fill="none" stroke="#e8b54a" stroke-width="1.6"/>
+      </pattern>
+      <linearGradient id="shineg" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <path id="deelpath" d="M200 70 L300 70 L384 116 L478 340 L432 362 L368 226 L392 660 L108 660 L132 226 L68 362 L22 340 L116 116 Z"/>
+      <clipPath id="deelclip"><use href="#deelpath"/></clipPath>
+    </defs>
+    <use href="#deelpath" fill="url(#cloth)" stroke="#06081c" stroke-width="3"/>
+    <g clip-path="url(#deelclip)">
+      <!-- fold shading -->
+      <path d="M180 240 L150 660 M320 260 L350 660 M250 340 L245 660" stroke="#000" stroke-opacity=".25" stroke-width="10"/>
+      <!-- overlapping closure -->
+      <path class="trim" d="M214 74 Q246 150 300 190 Q350 222 372 240" fill="none" stroke="url(#pat-plain)" stroke-width="22"/>
+      <path class="trim" d="M372 240 L388 660" fill="none" stroke="url(#pat-plain)" stroke-width="16"/>
+      <!-- hem -->
+      <rect class="trim-fill" x="90" y="626" width="320" height="34" fill="url(#pat-plain)"/>
+      <!-- sash -->
+      <rect x="100" y="318" width="300" height="40" fill="#e88a1f"/>
+      <path d="M100 330 H400 M100 346 H400" stroke="#a85810" stroke-width="2"/>
+      <rect class="shine" x="0" y="0" width="160" height="700" fill="url(#shineg)" transform="skewX(-15)"/>
+    </g>
+    <!-- cuffs -->
+    <path class="cuff" d="M22 340 L68 362 L58 384 L12 362 Z" fill="url(#pat-plain)" stroke="#06081c" stroke-width="2"/>
+    <path class="cuff" d="M478 340 L432 362 L442 384 L488 362 Z" fill="url(#pat-plain)" stroke="#06081c" stroke-width="2"/>
+    <!-- collar -->
+    <path class="cuff" d="M196 48 L304 48 L300 78 L200 78 Z" fill="url(#pat-plain)" stroke="#06081c" stroke-width="2"/>
+    <!-- buttons -->
+    <g fill="#e8b54a"><circle cx="290" cy="178" r="5"/><circle cx="340" cy="210" r="5"/><circle cx="370" cy="290" r="5"/></g>
+  </svg>
+  <div class="stitch-label" id="stitchLabel"></div>
+</section>
+
+<!-- ============ STOP 3: STEPPE ============ -->
+<section class="scene" id="s-2">
+  <svg id="steppe" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14203a"/><stop offset=".7" stop-color="#5a3a4a"/><stop offset="1" stop-color="#c06a3a"/></linearGradient>
+      <linearGradient id="dayg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f5fa8"/><stop offset=".65" stop-color="#7fb4d8"/><stop offset="1" stop-color="#f2d9a0"/></linearGradient>
+      <linearGradient id="field" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b7a3a"/><stop offset="1" stop-color="#2b3416"/></linearGradient>
+      <symbol id="horse" viewBox="0 0 112 72">
+        <path d="M10 40 C20 30 40 28 60 30 L80 28 C88 18 92 8 100 4 L106 0 L108 8 C114 12 118 20 112 24 L100 26 C98 34 96 40 92 46 L98 70 L91 70 L86 50 L70 52 L66 70 L59 70 L60 50 C45 50 30 50 22 48 L16 70 L9 70 L12 46 C6 50 2 56 0 62 C1 52 5 44 10 40 Z"/>
+      </symbol>
+    </defs>
+    <rect class="sky" width="1600" height="900" fill="url(#dusk)"/>
+    <rect class="sky day" width="1600" height="900" fill="url(#dayg)"/>
+    <circle class="sun" cx="1180" cy="430" r="70" fill="#ffe3a0" opacity=".9"/>
+    <path d="M0 560 L140 430 L260 500 L420 360 L560 470 L700 400 L860 500 L1020 380 L1180 470 L1320 400 L1480 480 L1600 430 L1600 620 L0 620Z" fill="#3b4a6a" opacity=".85"/>
+    <path d="M420 360 L460 392 L440 395 L470 420 L420 400 L390 390Z M1020 380 L1060 410 L1040 412 L1070 436 L1015 410Z" fill="#e8eef5" opacity=".8"/>
+    <path d="M0 620 L200 560 L420 600 L640 545 L900 600 L1150 555 L1400 600 L1600 570 L1600 900 L0 900Z" fill="url(#field)"/>
+    <!-- ger -->
+    <g transform="translate(260 585)">
+      <path d="M0 40 L0 16 Q40 -14 80 16 L80 40Z" fill="#f2ead8"/><path d="M0 16 Q40 -14 80 16" stroke="#c23a1a" stroke-width="4" fill="none"/>
+      <rect x="32" y="20" width="16" height="20" fill="#c23a1a"/><path d="M40 -2 L40 -10" stroke="#9a9a9a" stroke-width="3"/>
+    </g>
+    <g class="eagle" transform="translate(0 0)">
+      <g transform="translate(0 170)"><path class="wings" d="M0 0 Q20 -18 40 -2 Q50 4 60 -2 Q80 -18 100 0 Q80 -6 62 6 L50 12 L38 6 Q20 -6 0 0Z" fill="#1a1410"/></g>
+    </g>
+    <g id="herd"></g>
+    <g class="grass" id="grass" fill="#3a4a1a"></g>
+  </svg>
+</section>
+
+<!-- ============ OUTRO ============ -->
+<section class="scene" id="s-outro">
+  <div class="center">
+    <div>
+      <div class="kicker">Journey complete</div>
+      <h1>Eternal<br/>Blue Sky</h1>
+      <p class="lede">You wrote CSS that made strings sing, HTML that stitched a deel, and JavaScript that set a herd loose. That's the whole web in three moves.</p>
+      <div class="cta">
+        <button class="btn" id="watch3">▶ Watch the video</button>
+        <button class="btn ghost" id="again">Ride again</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LESSON PANEL ============ -->
+<div class="lesson" id="lesson">
+  <div class="dialog" id="dialog"></div>
+  <div class="tab"><span id="lang">CSS</span><small id="stopNo">STOP 1 / 3</small></div>
+  <div class="editor"><div class="gutter" id="gutter"></div><div class="code" id="code"></div></div>
+  <div class="hint" id="hint"></div>
+  <div class="actions" id="actions"></div>
+</div>
+<button class="btn" id="continue">Continue</button>
+
+<div id="modal"><div class="frame"><button class="pill x" id="close">Close ✕</button><div id="player"></div></div></div>
+
+<script>
+/* ================= data ================= */
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const STOPS = [
+  {
+    lang: "CSS",
+    intro: "Before the battle, the morin khuur must sing. Its two strings are silent. You ever code a song?",
+    lines: [
+      "/* Wake the horse head fiddle */",
+      "",
+      "@keyframes vibrate {",
+      "  50% { transform: translateX(1.6px); }",
+      "}",
+      "",
+      ".morin-khuur .string {",
+      "  stroke: gold;",
+      "  animation: {{slot}} 0.05s infinite;",
+      "}",
+    ],
+    placeholder: "____",
+    chips: ["vibrate", "dance", "sleep"],
+    hint: "The <b>animation</b> property needs the name of a <b>@keyframes</b> rule. Look up at line 3 — what is that animation called?",
+    check: v => v.toLowerCase() === "vibrate",
+    fail: "The strings don't know that move. Check the name of the @keyframes rule above.",
+    success: () => "Hear that? Horsehair on horsehair. The horse head wakes up. Click the fiddle to play it again.",
+  },
+  {
+    lang: "HTML",
+    intro: "A warrior doesn't ride in a plain robe. Stitch a pattern into the deel's trim.",
+    lines: [
+      "<!-- Stitch the warrior's deel -->",
+      "<!-- patterns: ulzii · khee · cloud -->",
+      "",
+      "<deel color=\"indigo\">",
+      "  <collar></collar>",
+      "  <trim pattern=\"{{slot}}\"></trim>",
+      "  <sash color=\"saffron\"></sash>",
+      "</deel>",
+    ],
+    placeholder: "______",
+    chips: ["ulzii", "khee", "cloud"],
+    hint: "HTML elements carry <b>attributes</b> like <b>pattern=\"…\"</b>. Pick one of the patterns listed in the comment on line 2 — each one renders differently.",
+    check: v => ["ulzii", "khee", "cloud"].includes(v.toLowerCase()),
+    fail: "No tailor knows that pattern. Try one from the comment on line 2.",
+    success: v => ({
+      ulzii: "The ulzii, the endless knot. No beginning, no end, like the sky. Try another pattern, or ride on.",
+      khee: "Alkhan khee, the hammer pattern. Strength stitched into every edge. Try another, or ride on.",
+      cloud: "Clouds, for good fortune on the road ahead. Try another, or ride on.",
+    })[v.toLowerCase()],
+  },
+  {
+    lang: "JavaScript",
+    intro: "The steppe is empty and the sun is low. Write a loop. How many horses run free?",
+    lines: [
+      "// Release the herd across the steppe",
+      "",
+      "const steppe = document.querySelector(\"#steppe\");",
+      "",
+      "for (let i = 0; i < {{slot}}; i++) {",
+      "  steppe.append(new Horse());",
+      "}",
+    ],
+    placeholder: "__",
+    chips: ["1", "9", "40"],
+    hint: "A <b>for</b> loop repeats its body while the condition is true. The number you put after <b>i &lt;</b> is how many times it runs: how many horses. Any whole number from 1 to 60.",
+    check: v => /^\d+$/.test(v) && +v >= 1 && +v <= 60,
+    fail: "The steppe takes a whole number of horses: 1 to 60.",
+    success: v => `${v} ${+v === 1 ? "horse" : "horses"}, and the eternal blue sky above. You just coded the steppe. Change the number, or ride on.`,
+  },
+];
+
+/* ================= state & elements ================= */
+const $ = id => document.getElementById(id);
+let stop = -1, solved = false, typer = null;
+
+function setStop(n) {
+  stopAudio();
+  document.querySelectorAll(".scene").forEach(s => s.classList.remove("show"));
+  $("continue").classList.remove("show");
+  if (n === "outro") {
+    document.body.dataset.stop = "outro";
+    $("lesson").classList.remove("show");
+    $("s-outro").classList.add("show");
+    return;
+  }
+  stop = n; solved = false;
+  document.body.dataset.stop = n;
+  $("s-" + n).classList.add("show");
+  document.querySelectorAll(".steps span").forEach((s, i) => { s.className = i === n ? "on" : i < n ? "done" : ""; });
+  resetScene(n);
+  renderLesson(n);
+}
+
+function renderLesson(n) {
+  const S = STOPS[n];
+  $("lang").textContent = S.lang;
+  $("stopNo").textContent = `STOP ${n + 1} / 3`;
+  const slotLine = S.lines.findIndex(l => l.includes("{{slot}}"));
+  $("gutter").innerHTML = S.lines.map((_, i) => `<div class="${i === slotLine ? "cur" : ""}">${i + 1}</div>`).join("");
+  $("code").innerHTML = S.lines.map((l, i) => {
+    if (i === 0) return `<div class="cm">${esc(l)}<button class="help" id="helpBtn" title="Hint">?</button></div>`;
+    if (l.trim().startsWith("/*") || l.trim().startsWith("<!--") || l.trim().startsWith("//")) return `<div class="ln">${esc(l) || " "}</div>`;
+    if (i === slotLine) {
+      const [a, b] = l.split("{{slot}}");
+      return `<div class="ln cur">${esc(a)}<input class="slot" id="slot" spellcheck="false" autocomplete="off" placeholder="${S.placeholder}" size="${S.placeholder.length}" />${esc(b)}</div>`;
+    }
+    return `<div class="ln">${esc(l) || " "}</div>`;
+  }).join("");
+  $("hint").innerHTML = S.hint; $("hint").classList.remove("open");
+  $("actions").innerHTML = `<span class="lbl">Try</span>` + S.chips.map(c => `<button class="chip">${c}</button>`).join("") + `<button class="run" id="runBtn">RUN ▶</button>`;
+
+  const slot = $("slot");
+  const fit = () => { slot.size = Math.max(S.placeholder.length, slot.value.length + 1); };
+  slot.addEventListener("input", () => { fit(); slot.classList.remove("bad"); });
+  slot.addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+  $("helpBtn").onclick = () => $("hint").classList.toggle("open");
+  $("runBtn").onclick = run;
+  $("actions").querySelectorAll(".chip").forEach(c => c.onclick = () => { slot.value = c.textContent; fit(); run(); });
+
+  $("lesson").classList.add("show");
+  type(S.intro);
+  setTimeout(() => slot.focus({ preventScroll: true }), 900);
+}
+
+function run() {
+  const S = STOPS[stop], slot = $("slot"), v = slot.value.trim();
+  if (!S.check(v)) {
+    slot.classList.remove("bad", "ok"); void slot.offsetWidth; slot.classList.add("bad");
+    type(S.fail); return;
+  }
+  slot.classList.add("ok");
+  apply(stop, v);
+  type(S.success(v));
+  if (!solved) { solved = true; setTimeout(() => $("continue").classList.add("show"), 1200); }
+}
+
+function type(text) {
+  clearInterval(typer);
+  const el = $("dialog"); let i = 0;
+  typer = setInterval(() => {
+    i += 1;
+    el.innerHTML = esc(text.slice(0, i)) + '<span class="caret"></span>';
+    if (i >= text.length) clearInterval(typer);
+  }, 24);
+}
+
+/* ================= scene effects ================= */
+function resetScene(n) {
+  if (n === 0) {
+    $("fiddle").classList.remove("alive");
+    document.querySelectorAll("#fiddle .string").forEach(s => s.style.animation = "");
+  }
+  if (n === 1) { $("deel").classList.remove("stitched"); setPattern("plain"); $("stitchLabel").textContent = ""; }
+  if (n === 2) { $("steppe").classList.remove("alive"); $("herd").innerHTML = ""; }
+}
+
+function apply(n, v) {
+  if (n === 0) {
+    $("fiddle").classList.add("alive");
+    $("str1").style.animation = "vibrate 0.05s infinite";
+    $("str2").style.animation = "vibrate 0.06s infinite reverse";
+    playFiddle();
+  }
+  if (n === 1) {
+    const d = $("deel"); d.classList.remove("stitched"); void d.getBoundingClientRect(); d.classList.add("stitched");
+    setPattern(v.toLowerCase());
+    $("stitchLabel").textContent = "✦ " + v.toUpperCase() + " ✦";
+    playShimmer();
+  }
+  if (n === 2) {
+    $("steppe").classList.add("alive");
+    spawnHerd(+v);
+    playGallop(+v);
+  }
+}
+
+function setPattern(p) {
+  document.querySelectorAll("#deel .trim").forEach(t => t.getAttribute("stroke") !== "none" && t.setAttribute("stroke", `url(#pat-${p})`));
+  document.querySelectorAll("#deel .trim-fill, #deel .cuff").forEach(t => t.setAttribute("fill", `url(#pat-${p})`));
+}
+
+const NS = "http://www.w3.org/2000/svg";
+function spawnHerd(count) {
+  const herd = $("herd"); herd.innerHTML = "";
+  const horses = [];
+  for (let i = 0; i < count; i++) {
+    const y = 610 + Math.random() * 230;            // further down = closer
+    const s = 0.35 + ((y - 610) / 230) * 0.9;
+    const dur = (7 + Math.random() * 4) / (0.6 + s * 0.5);
+    horses.push({ y, s, dur, delay: -Math.random() * dur });
+  }
+  horses.sort((a, b) => a.y - b.y).forEach(h => {
+    const outer = document.createElementNS(NS, "g"); outer.setAttribute("transform", `translate(0 ${h.y - 72 * h.s})`);
+    const run = document.createElementNS(NS, "g"); run.setAttribute("class", "gallop");
+    run.style.animationDuration = h.dur + "s"; run.style.animationDelay = h.delay + "s";
+    const scale = document.createElementNS(NS, "g"); scale.setAttribute("transform", `scale(${h.s})`);
+    const bob = document.createElementNS(NS, "g"); bob.setAttribute("class", "bob"); bob.style.animationDelay = (-Math.random()) + "s";
+    const use = document.createElementNS(NS, "use"); use.setAttribute("href", "#horse"); use.setAttribute("width", 112); use.setAttribute("height", 72);
+    use.setAttribute("fill", ["#1a0f08", "#3a2010", "#2a1a10", "#5a3a20"][Math.floor(Math.random() * 4)]);
+    bob.appendChild(use); scale.appendChild(bob); run.appendChild(scale); outer.appendChild(run); herd.appendChild(outer);
+  });
+}
+
+(function grass() {
+  const g = $("grass"); let html = "";
+  for (let i = 0; i < 140; i++) {
+    const x = Math.random() * 1600, y = 840 + Math.random() * 70, h = 20 + Math.random() * 40;
+    html += `<path d="M${x} ${y} q4 -${h / 2} ${2 + Math.random() * 6} -${h} q-1 ${h / 2} 4 ${h}Z" style="animation-delay:${-Math.random() * 3}s"/>`;
+  }
+  g.innerHTML = html;
+})();
+
+/* ================= audio (Web Audio, no files) ================= */
+let ac, master, muted = false, loops = [], live = [];
+function audio() {
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .5; master.connect(ac.destination); }
+  if (ac.state === "suspended") ac.resume();
+  return ac;
+}
+function track(node) { live.push(node); return node; }
+function stopAudio() {
+  loops.forEach(clearInterval); loops = [];
+  live.forEach(n => { try { n.stop(); } catch (e) {} }); live = [];
+}
+function bowed(freq, t, dur, vol = .18) {
+  const c = audio();
+  const o = track(c.createOscillator()); o.type = "sawtooth"; o.frequency.value = freq;
+  const lfo = track(c.createOscillator()); lfo.frequency.value = 5.2; const lg = c.createGain(); lg.gain.value = freq * .012;
+  lfo.connect(lg).connect(o.frequency);
+  const f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1600; f.Q.value = 2;
+  const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .18); g.gain.setValueAtTime(vol, t + dur - .15); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(f).connect(g).connect(master);
+  o.start(t); lfo.start(t); o.stop(t + dur + .05); lfo.stop(t + dur + .05);
+}
+function playFiddle() {
+  if (muted) return;
+  const c = audio(); const t0 = c.currentTime + .05;
+  bowed(110, t0, 9.6, .07); bowed(146.8, t0, 9.6, .05);                     // drone in fourths
+  const phrase = [[329.6, .6], [293.7, .3], [261.6, .3], [220, 1.2], [261.6, .6], [293.7, .6], [329.6, .9], [392, .3], [329.6, 1.2], [293.7, .6], [261.6, .6], [220, 1.8]];
+  let t = t0 + .3; phrase.forEach(([f, d]) => { bowed(f, t, d + .08); t += d; });
+}
+function playShimmer() {
+  if (muted) return;
+  const c = audio(); const t = c.currentTime;
+  [523.3, 659.3, 784, 1046.5].forEach((f, i) => {
+    const o = track(c.createOscillator()); o.type = "sine"; o.frequency.value = f;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t + i * .08); g.gain.linearRampToValueAtTime(.08, t + i * .08 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .08 + 1.6);
+    o.connect(g).connect(master); o.start(t + i * .08); o.stop(t + 2);
+  });
+}
+let noiseBuf;
+function noise() {
+  const c = audio();
+  if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = track(c.createBufferSource()); s.buffer = noiseBuf; return s;
+}
+function hoof(t, vol) {
+  const c = audio(), s = noise(), f = c.createBiquadFilter(), g = c.createGain();
+  f.type = "lowpass"; f.frequency.value = 380;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .09);
+  s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + .1);
+}
+function playGallop(n) {
+  if (muted) return;
+  const c = audio(), vol = Math.min(1, .25 + n / 30);
+  const w = noise(); w.loop = true; const wf = c.createBiquadFilter(); wf.type = "bandpass"; wf.frequency.value = 500; wf.Q.value = .6;
+  const wg = c.createGain(); wg.gain.value = .05; w.connect(wf).connect(wg).connect(master); w.start();
+  const beat = () => { const t = c.currentTime + .02; [0, .09, .18].forEach(d => hoof(t + d, vol)); };
+  beat(); loops.push(setInterval(beat, 480));
+}
+
+/* ================= dust particles ================= */
+(function dust() {
+  const cv = $("dust"), ctx = cv.getContext("2d"); let W, H, P = [];
+  const size = () => { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; };
+  size(); addEventListener("resize", size);
+  for (let i = 0; i < 90; i++) P.push({ x: Math.random(), y: Math.random(), r: Math.random() * 2 + .4, vx: (Math.random() - .3) * .0003, vy: -Math.random() * .0004 - .0001, a: Math.random() * .6 + .2 });
+  (function frame() {
+    ctx.clearRect(0, 0, W, H);
+    P.forEach(p => {
+      p.x += p.vx; p.y += p.vy; if (p.y < -.02) { p.y = 1.02; p.x = Math.random(); } if (p.x > 1.02) p.x = -.02; if (p.x < -.02) p.x = 1.02;
+      ctx.beginPath(); ctx.arc(p.x * W, p.y * H, p.r * devicePixelRatio, 0, 7);
+      ctx.fillStyle = `rgba(255,${200 + Math.random() * 30 | 0},140,${p.a})`; ctx.fill();
+    });
+    requestAnimationFrame(frame);
+  })();
+})();
+
+/* ================= wiring ================= */
+$("start").onclick = () => { audio(); setStop(0); };
+$("continue").onclick = () => setStop(stop < 2 ? stop + 1 : "outro");
+$("again").onclick = () => setStop(0);
+$("fiddle").onclick = () => { if ($("fiddle").classList.contains("alive")) { stopAudio(); playFiddle(); } };
+$("sound").onclick = e => {
+  muted = !muted; e.target.textContent = "Sound: " + (muted ? "off" : "on");
+  if (muted) stopAudio(); else if (solved && stop === 2) playGallop($("herd").childElementCount);
+};
+const VIDEO = "v4xZUr0BEfE";
+const openVideo = () => {
+  stopAudio();
+  $("player").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${VIDEO}?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  $("modal").classList.add("open");
+};
+["watch", "watch2", "watch3"].forEach(id => $(id).onclick = openVideo);
+$("close").onclick = () => { $("player").innerHTML = ""; $("modal").classList.remove("open"); };
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red canyon, drawn in SVG</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: ui-monospace, Menlo, monospace; color: #f4e6c8; }
+  /* --- coded canyon (stop 2). --land drives every colour; @property lets it animate --- */
+  @property --land { syntax: "<color>"; inherits: true; initial-value: #b8714a; }
+  #canyon {
+    --land: #b8714a;
+    --land-light:  color-mix(in oklab, var(--land) 72%, #fff1dc);
+    --land-dark:   color-mix(in oklab, var(--land) 70%, #2a1208);
+    --land-darker: color-mix(in oklab, var(--land) 48%, #160804);
+    --land-far:    color-mix(in oklab, var(--land) 40%, #b9c6ce);
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+    opacity: 1; transition: opacity 1.6s ease, --land 1.4s ease;
+  }
+  #canyon.show { opacity: 1; }
+  #canyon .land   { fill: var(--land); }
+  #canyon .light  { fill: var(--land-light); }
+  #canyon .dark   { fill: var(--land-dark); }
+  #canyon .darker { fill: var(--land-darker); }
+  #canyon .far    { fill: color-mix(in oklab, var(--land-far) 70%, #c9d2d6); }
+  #canyon .far2   { fill: var(--land-far); }
+  #canyon .riverbed { fill: color-mix(in oklab, var(--land) 55%, #d6ccb6); }
+  #canyon .river path { stroke: #a3b2b8; stroke-width: 2; opacity: .55; }
+  #canyon .ledge path { stroke: var(--land-darker); stroke-width: 6; opacity: .55; }
+  #canyon .joint path { stroke: var(--land-darker); stroke-width: 3.5; opacity: .6; }
+  #canyon .shrub circle { fill: var(--land-darker); opacity: .55; }
+  #canyon .grit { fill: var(--land); mix-blend-mode: multiply; }
+  #canyon .cy-clouds { animation: drift 40s linear infinite alternate; }
+  @keyframes drift { to { transform: translateX(120px); } }
+  #canyon .river { animation: shimmer 3s ease-in-out infinite; }
+  @keyframes shimmer { 50% { opacity: .55; } }
+
+  .ui { position: fixed; left: 20px; bottom: 20px; background: rgba(0,0,0,.6); padding: 10px 14px; border-radius: 8px; display: flex; gap: 10px; align-items: center; }
+</style></head><body>
+  <!-- ============ CANYON (2:04) redrawn in code. Every land colour derives from --land ============ -->
+  <svg id="canyon" viewBox="0 0 2000 663" preserveAspectRatio="xMidYMid slice" aria-label="Red canyon, drawn in SVG">
+    <defs>
+      <linearGradient id="cy-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#5f8fb8"/><stop offset=".55" stop-color="#a9c6da"/><stop offset="1" stop-color="#dfe7ea"/>
+      </linearGradient>
+      <linearGradient id="cy-slope" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" style="stop-color: var(--land-dark)"/><stop offset=".5" style="stop-color: var(--land)"/><stop offset="1" style="stop-color: var(--land)"/>
+      </linearGradient>
+      <linearGradient id="cy-rock" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" style="stop-color: var(--land-light)"/><stop offset=".25" style="stop-color: var(--land)"/><stop offset="1" style="stop-color: var(--land-darker)"/>
+      </linearGradient>
+      <linearGradient id="cy-plain" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" style="stop-color: var(--land-light)"/><stop offset=".5" style="stop-color: var(--land)"/><stop offset="1" style="stop-color: var(--land)"/>
+      </linearGradient>
+      <linearGradient id="cy-haze" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e8eef0" stop-opacity=".55"/><stop offset=".3" stop-color="#e8eef0" stop-opacity="0"/>
+      </linearGradient>
+      <filter id="cy-grit"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .35 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+    </defs>
+
+    <!-- sky + drifting cloud wisps -->
+    <rect width="2000" height="663" fill="url(#cy-sky)"/>
+    <g class="cy-clouds" fill="#fff" opacity=".55">
+      <ellipse cx="640" cy="18" rx="160" ry="7"/><ellipse cx="780" cy="28" rx="110" ry="5"/><ellipse cx="1500" cy="40" rx="140" ry="5"/>
+    </g>
+
+    <!-- far hazy hills -->
+    <path class="far" d="M600 52 Q700 40 820 52 Q920 62 1010 64 Q1120 72 1180 82 L1290 96 L1290 140 L640 140 Z"/>
+    <path class="far2" d="M1180 96 Q1400 70 1650 62 Q1850 56 2000 50 L2000 130 L1180 130 Z"/>
+
+    <!-- right plateau + escarpment -->
+    <path class="plain" d="M900 160 L1040 150 Q1200 110 1400 96 Q1700 70 2000 58 L2000 663 L900 663 Z" fill="url(#cy-plain)"/>
+    <path class="darker" d="M1140 198 Q1160 150 1230 132 Q1290 120 1345 120 L1352 152 Q1290 154 1240 168 Q1190 182 1172 204 Z"/>
+    <path class="dark" d="M1345 120 Q1600 106 2000 94 L2000 104 Q1600 117 1350 132 Z"/>
+
+    <!-- braided river valley -->
+    <path class="riverbed" d="M880 160 Q980 150 1060 168 Q1200 200 1330 250 Q1500 300 1700 320 Q1880 340 2000 345 L2000 420 Q1800 410 1600 395 Q1400 360 1250 300 Q1080 230 960 190 Q900 175 880 160 Z"/>
+    <g class="river" fill="none" stroke-linecap="round">
+      <path d="M900 166 Q1000 172 1080 190 Q1180 214 1150 228 Q1220 250 1330 270 Q1480 300 1560 300"/>
+      <path d="M960 176 Q1060 196 1120 205 Q1200 230 1290 262 Q1380 290 1520 300 Q1600 306 1680 316"/>
+      <path d="M1180 220 Q1250 240 1240 255 Q1320 280 1420 296" />
+    </g>
+
+    <!-- dark mid escarpment on the right -->
+    <path class="darker" d="M1330 206 Q1400 202 1600 222 Q1850 245 2000 262 L2000 335 Q1900 318 1750 300 Q1560 270 1420 244 Q1360 232 1330 206 Z"/>
+    <path class="dark" d="M1330 206 Q1450 212 1700 236 L2000 262 L2000 276 Q1750 250 1480 226 Q1380 218 1340 214 Z" opacity=".9"/>
+
+    <!-- foreground plain, lower right -->
+    <path class="land" d="M1380 330 Q1700 380 2000 430 L2000 663 L1380 663 Z" opacity=".95"/>
+
+    <!-- big left slope with rock ledges -->
+    <path d="M0 0 L470 0 Q560 8 650 40 Q700 70 740 110 Q800 150 900 168 Q960 178 1010 190 L1020 663 L0 663 Z" fill="url(#cy-slope)"/>
+    <g class="ledge" fill="none" stroke-linecap="round">
+      <path d="M380 120 Q470 110 560 140 Q620 160 680 150"/>
+      <path d="M360 175 Q450 165 560 195 Q630 210 700 200"/>
+      <path d="M440 230 Q520 225 600 245 Q650 255 700 250"/>
+      <path d="M300 80 Q380 70 460 88"/>
+      <path d="M560 60 Q610 70 660 90"/>
+    </g>
+    <path class="darker" d="M640 255 Q660 250 672 262 L690 300 L670 302 Z"/>
+    <g id="cy-shrubs" class="shrub"></g>
+
+    <!-- the rock pillar -->
+    <g class="pillar">
+      <path id="cy-pillar" d="M180 663 Q250 600 330 560 Q400 510 450 470 L470 430 Q520 410 560 402 L600 360 Q660 340 760 332 L820 300 Q900 292 1000 294 L1120 298 L1135 330 L1150 300 Q1220 290 1300 294 L1335 330 L1350 410 L1385 470 L1400 560 L1410 663 Z" fill="url(#cy-rock)"/>
+      <clipPath id="cy-pillar-clip"><use href="#cy-pillar"/></clipPath>
+      <!-- sunlit tops -->
+      <path class="light" d="M820 300 Q900 292 1000 294 L1120 298 L1110 318 Q980 312 860 318 Z"/>
+      <path class="light" d="M1150 300 Q1220 290 1300 294 L1312 312 Q1230 306 1160 316 Z"/>
+      <path class="light" d="M470 430 Q520 410 560 402 L600 360 Q640 350 700 348 L690 368 Q620 378 590 410 L500 440 Z" opacity=".8"/>
+      <!-- deep crack between the blocks -->
+      <path class="darker" d="M1120 298 L1135 330 L1128 420 L1140 520 L1118 663 L1090 663 L1108 520 L1100 400 Z"/>
+      <!-- block joints -->
+      <g class="joint" fill="none" stroke-linecap="round">
+        <path d="M640 380 Q760 370 900 376 Q1000 380 1100 372"/>
+        <path d="M560 440 Q700 430 860 440 Q980 448 1110 440"/>
+        <path d="M480 520 Q640 505 800 520 Q960 532 1110 520"/>
+        <path d="M1150 360 Q1240 352 1340 362"/>
+        <path d="M1150 440 Q1260 432 1370 448"/>
+        <path d="M1150 540 Q1270 530 1395 548"/>
+        <path d="M760 332 L770 380 M940 376 L930 440 M700 440 L690 520 M1010 520 L1000 600 M1240 362 L1230 440 M1290 448 L1300 540 M860 520 L850 620"/>
+      </g>
+      <rect class="grit" x="180" y="290" width="1230" height="373" filter="url(#cy-grit)" clip-path="url(#cy-pillar-clip)"/>
+    </g>
+
+    <!-- the warrior on the rock -->
+    <g class="warrior" transform="translate(938 228)">
+      <path d="M-8 40 L-12 66 L-6 66 L-2 46 M6 40 L16 66 L22 66 L10 42" fill="#2a1d16"/>
+      <path d="M-10 14 Q-12 30 -14 44 L14 44 Q12 28 10 12 Q0 6 -10 14 Z" fill="#8a4a2a"/>
+      <path d="M10 18 L22 26 L20 30 L8 24 Z" fill="#6a3620"/>
+      <circle cx="0" cy="6" r="6" fill="#5a3a28"/>
+      <circle cx="-1" cy="-2" r="3" fill="#2a1d16"/>
+    </g>
+
+    <!-- atmosphere -->
+    <rect width="2000" height="663" fill="url(#cy-haze)"/>
+  </svg>
+
+<label class="ui">--land <input type="color" id="pick" value="#b8714a"></label>
+<script>
+const $ = id => document.getElementById(id);
+/* ================= canyon texture: scrub dots on the slope ================= */
+(function shrubs() {
+  let html = "";
+  for (let i = 0; i < 260; i++) {
+    const x = Math.random() * 1000, y = 60 + Math.random() * 560;
+    if (y < 40 + x * 0.17) continue;                 // keep them below the ridge line
+    html += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1 + Math.random() * 2).toFixed(1)}"/>`;
+  }
+  $("cy-shrubs").innerHTML = html;
+})();
+
+
+$("pick").oninput = e => $("canyon").style.setProperty("--land", e.target.value);
+</script>
+</body></html>

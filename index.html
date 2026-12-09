@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HU Code — The First Codable Steppe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Oswald:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #f4e6c8; --gold: #e8b54a; --night: #0b0806; --ar: 3.01;
+    --mono: "Space Mono", ui-monospace, Menlo, monospace;
+    --display: "Oswald", Impact, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #000; color: var(--ink); font-family: var(--mono); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  /* ---------- full-bleed video ---------- */
+  #stage { position: fixed; inset: 0; overflow: hidden; }
+  #fx { position: absolute; inset: 0; transition: filter 1.4s ease; }
+  #yt, #fx iframe {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    /* the video is ~3:1 widescreen; size the iframe to that ratio, then cover the viewport */
+    width: max(100vw, calc(100vh * var(--ar))); height: max(100vh, calc(100vw / var(--ar)));
+    pointer-events: none; border: 0;
+  }
+  /* frozen video frame that code can recolour, pixel by pixel (stop 2) */
+  .still { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+           width: max(100vw, calc(100vh * var(--ar))); height: max(100vh, calc(100vw / var(--ar)));
+           pointer-events: none; opacity: 0; transition: opacity 1s ease; }
+  .still.show { opacity: 1; }
+  #dye { position: absolute; inset: 0; mix-blend-mode: color; opacity: 0; transition: opacity 1.4s ease, background 1s; pointer-events: none; }
+  #shade { position: absolute; inset: 0; pointer-events: none; transition: opacity 1s;
+           background: linear-gradient(90deg, rgba(0,0,0,.7) 0%, rgba(0,0,0,.15) 45%, rgba(0,0,0,0) 70%); opacity: 0; }
+  body.paused #shade { opacity: 1; }
+  .vignette { position: fixed; inset: 0; pointer-events: none; z-index: 3; box-shadow: inset 0 0 200px 40px rgba(0,0,0,.75); }
+  #grain {
+    position: fixed; inset: -50%; pointer-events: none; z-index: 4; opacity: .08;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation: grain 1s steps(4) infinite;
+  }
+  @keyframes grain { 0%{transform:translate(0,0)} 25%{transform:translate(-3%,2%)} 50%{transform:translate(2%,-3%)} 75%{transform:translate(-2%,-2%)} }
+  #dust { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity 1s; }
+  body.paused #dust { opacity: 1; }
+
+  /* ---------- header ---------- */
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; padding: 22px 32px; }
+  .logo { font-family: var(--display); font-size: 22px; letter-spacing: .25em; }
+  .logo b { color: var(--gold); }
+  .tools { display: flex; gap: 10px; }
+  .pill { border: 1px solid rgba(244,230,200,.4); border-radius: 99px; padding: 6px 14px; font-size: 11px; letter-spacing: .15em; text-transform: uppercase; background: rgba(0,0,0,.25); backdrop-filter: blur(4px); }
+  .pill:hover { border-color: var(--gold); color: var(--gold); }
+  #skip { display: none; }
+  body.playing #skip { display: inline-block; }
+
+  /* ---------- intro / outro ---------- */
+  .screen { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; text-align: center; padding: 24px;
+            background: radial-gradient(ellipse at 50% 40%, #3a1a0b 0%, #120b07 60%, #000 100%); transition: opacity 1s, visibility 1s; }
+  .screen.hide { opacity: 0; visibility: hidden; }
+  #outro { background: rgba(0,0,0,.6); backdrop-filter: blur(6px); }
+  .frame { position: absolute; inset: 40px 40px 60px; border: 1px solid rgba(244,230,200,.5); border-radius: 60px 60px 0 0; pointer-events: none; }
+  .kicker { font-size: 12px; letter-spacing: .4em; text-transform: uppercase; color: var(--gold); margin-bottom: 18px; }
+  h1 { font-family: var(--display); font-weight: 700; font-size: clamp(56px, 11vw, 150px); line-height: .9; letter-spacing: .04em; text-transform: uppercase;
+       background: linear-gradient(180deg, #fff3d6 0%, #e8b54a 55%, #8a4a17 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { max-width: 560px; margin: 26px auto 36px; line-height: 1.7; font-size: 14px; opacity: .85; }
+  .btn { font-family: var(--display); font-size: 20px; letter-spacing: .12em; text-transform: uppercase; padding: 14px 40px; border: 2px solid var(--ink); border-radius: 99px; transition: all .25s; background: rgba(0,0,0,.3); }
+  .btn:hover { background: var(--ink); color: var(--night); }
+  .btn[disabled] { opacity: .4; cursor: wait; }
+  .small { margin-top: 18px; font-size: 11px; letter-spacing: .3em; opacity: .5; text-transform: uppercase; }
+
+  /* ---------- timeline (like dojacode's star bar) ---------- */
+  #timeline { position: fixed; left: 40px; right: 40px; bottom: 14px; height: 54px; z-index: 18; opacity: 0; pointer-events: none; transition: opacity .6s;
+              display: flex; align-items: center; gap: 18px; }
+  body.playing #timeline, body.paused #timeline, body.stopped #timeline { opacity: 1; pointer-events: auto; }
+  .ctl { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%;
+         background: rgba(0,0,0,.55); backdrop-filter: blur(4px); transition: all .2s; }
+  .ctl:hover { border-color: var(--gold); color: var(--gold); transform: scale(1.08); }
+  .ctl svg { width: 16px; height: 16px; fill: currentColor; }
+  #playBtn .i-play { display: none; }
+  body.held #playBtn .i-play { display: block; }
+  body.held #playBtn .i-pause { display: none; }
+  #timeline .clock { font-size: 12px; letter-spacing: .1em; min-width: 92px; text-shadow: 0 1px 6px #000; }
+  #track { position: relative; flex: 1; height: 54px; cursor: pointer; }
+  #track .bar, #track .fill { position: absolute; left: 0; top: 25px; height: 4px; border-radius: 2px; transition: height .15s, top .15s; }
+  #track .bar { right: 0; background: rgba(244,230,200,.25); }
+  #track .fill { background: var(--ink); width: 0; }
+  #track:hover .bar, #track:hover .fill { height: 8px; top: 23px; }
+  #track .tip { position: absolute; top: -20px; z-index: 3; transform: translateX(-50%); font-size: 11px; background: rgba(0,0,0,.75); padding: 2px 8px; border-radius: 4px; opacity: 0; pointer-events: none; white-space: nowrap; }
+  #track:hover .tip { opacity: 1; }
+  /* every gem sits centred on the bar (27px = middle of the 54px row); labels hang below, or above when two stops are close */
+  .star { position: absolute; top: 27px; transform: translate(-50%, -50%); cursor: pointer; z-index: 1; }
+  .star:hover { z-index: 2; }
+  .tick { position: absolute; top: 20px; width: 2px; height: 14px; margin-left: -1px; background: var(--gold); border-radius: 1px; pointer-events: none; }
+  .star .gem svg { width: 19px; height: 19px; }
+  .star .gem { width: 34px; height: 34px; display: grid; place-items: center; font-size: 18px; color: var(--ink);
+               border: 2px solid var(--ink); border-radius: 50%; background: rgba(0,0,0,.55); backdrop-filter: blur(4px); transition: all .2s; }
+  .star .lab { font-size: 10px; letter-spacing: .15em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 6px #000; opacity: .85;
+               position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%); pointer-events: none; }
+  .star.up .lab { top: auto; bottom: calc(100% + 3px); }
+  .star:hover .gem { transform: scale(1.15); border-color: var(--gold); color: var(--gold); box-shadow: 0 0 18px rgba(232,181,74,.6); }
+  .star.done .gem { background: var(--gold); border-color: var(--gold); color: var(--night); box-shadow: 0 0 14px rgba(232,181,74,.7); }
+  .star.on .gem { animation: ping 1.4s ease-out infinite; }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(232,181,74,.8); } 100% { box-shadow: 0 0 0 16px rgba(232,181,74,0); } }
+
+  /* ---------- lesson panel ---------- */
+  .lesson { position: fixed; left: 0; bottom: 78px; z-index: 12; width: min(640px, 100%); opacity: 0; transform: translateY(24px); transition: all .6s ease; pointer-events: none; }
+  body.paused .lesson { opacity: 1; transform: none; pointer-events: auto; transition-delay: .4s; }
+  .dialog { padding: 0 30px 18px; font-size: 17px; line-height: 1.85; min-height: 86px; text-shadow: 0 2px 10px rgba(0,0,0,.9); }
+  .dialog .caret { display: inline-block; width: 9px; height: 1em; background: var(--gold); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .tab { background: rgba(120,60,20,.55); backdrop-filter: blur(6px); padding: 14px 30px; color: var(--gold); font-size: 15px; border-bottom: 3px solid rgba(232,181,74,.35); display: flex; justify-content: space-between; }
+  .tab small { opacity: .6; font-size: 11px; letter-spacing: .2em; align-self: center; }
+  .editor { display: flex; background: linear-gradient(90deg, rgba(20,10,4,.85), rgba(20,10,4,.4)); backdrop-filter: blur(4px); font-size: 15px; line-height: 2; }
+  .gutter { background: rgba(232,181,74,.85); color: rgba(40,20,5,.55); text-align: right; padding: 12px 10px; min-width: 52px; user-select: none; }
+  .gutter div.cur { color: #2a1405; font-weight: 700; }
+  .code { padding: 12px 24px 16px; white-space: pre; overflow-x: auto; flex: 1; }
+  .code .ln { color: rgba(244,230,200,.42); }
+  .code .ln.cur { color: #fff; font-weight: 700; }
+  .code .cm { color: var(--gold); }
+  .slot { font: inherit; color: var(--gold); background: rgba(232,181,74,.12); border: 0; border-bottom: 2px dashed var(--gold); padding: 0 4px; outline: none; caret-color: #fff; }
+  .slot.ok { border-bottom-style: solid; color: #b8ff9a; border-color: #b8ff9a; background: rgba(160,255,120,.1); }
+  .slot.bad { animation: shake .4s; border-color: #ff6a4a; }
+  @keyframes shake { 20%,60% { transform: translateX(-5px); } 40%,80% { transform: translateX(5px); } }
+  .help { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--gold); border-radius: 50%; color: var(--gold); font-size: 13px; font-weight: 700; margin-left: 10px; vertical-align: 1px; }
+  .help:hover { background: var(--gold); color: var(--night); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 24px 22px 76px; background: rgba(20,10,4,.6); font-size: 12px; }
+  .actions .lbl { opacity: .5; letter-spacing: .15em; text-transform: uppercase; margin-right: 4px; }
+  .chip { border: 1px solid rgba(232,181,74,.5); color: var(--gold); padding: 4px 12px; border-radius: 99px; }
+  .chip:hover { background: rgba(232,181,74,.18); }
+  .run { margin-left: auto; background: var(--gold); color: var(--night); font-weight: 700; padding: 6px 16px; border-radius: 4px; letter-spacing: .1em; }
+  .hint { padding: 0 24px 0 76px; background: rgba(20,10,4,.6); font-size: 12.5px; line-height: 1.7; color: #ffd98a; max-height: 0; overflow: hidden; transition: max-height .4s, padding .4s; }
+  .hint.open { max-height: 160px; padding-top: 8px; padding-bottom: 6px; }
+  #continue { position: fixed; right: 40px; bottom: 96px; z-index: 15; opacity: 0; transform: translateY(14px); pointer-events: none; transition: all .5s; }
+  #continue.show { opacity: 1; transform: none; pointer-events: auto; }
+
+  @media (max-width: 860px) {
+    .code { font-size: 12px; }
+    #continue { bottom: auto; top: 76px; right: 16px; }
+    .frame { inset: 16px 16px 30px; border-radius: 30px 30px 0 0; }
+  }
+</style>
+</head>
+<body class="intro">
+
+<div id="stage">
+  <div id="fx"><div id="yt"></div></div>
+  <div id="dye"></div>
+  <div id="frames"></div>
+  <div id="shade"></div>
+</div>
+<div class="vignette"></div>
+<div id="grain"></div>
+<canvas id="dust"></canvas>
+
+<header>
+  <div class="logo">HU <b>✦</b> CODE</div>
+  <div class="tools">
+    <button class="pill" id="skip">Next stop ⏭</button>
+    <button class="pill" id="mute">Sound: on</button>
+  </div>
+</header>
+
+<div id="timeline">
+  <button class="ctl" id="playBtn" title="Play / pause (space)">
+    <svg class="i-pause" viewBox="0 0 16 16"><rect x="3" y="2" width="3.5" height="12"/><rect x="9.5" y="2" width="3.5" height="12"/></svg>
+    <svg class="i-play" viewBox="0 0 16 16"><path d="M4 2 L14 8 L4 14 Z"/></svg>
+  </button>
+  <button class="ctl" id="stopBtn" title="Stop and go back to the start">
+    <svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="1"/></svg>
+  </button>
+  <span class="clock" id="clock">0:00 / 0:00</span>
+  <div id="track"><div class="bar"></div><div class="fill" id="fill"></div><span class="tip" id="tip">0:00</span></div>
+</div>
+
+<!-- intro -->
+<section class="screen" id="intro">
+  <div class="frame"></div>
+  <div>
+    <div class="kicker">The first codable music video of the steppe</div>
+    <h1>HU<br/>Code</h1>
+    <p class="lede">Watch “Yuve Yuve Yu” by The HU. At three moments the video stops, and it waits for your code. Light up the horse head fiddle, repaint the red canyon, and dye the warrior's deel.</p>
+    <button class="btn" id="start" disabled>Loading…</button>
+    <div class="small">Click for sound</div>
+  </div>
+</section>
+
+<!-- outro -->
+<section class="screen hide" id="outro">
+  <div>
+    <div class="kicker">Journey complete</div>
+    <h1>Eternal<br/>Blue Sky</h1>
+    <p class="lede">CSS that set a fiddle on fire, JavaScript that repainted a canyon, HTML that dyed a deel. That's the web in three moves.</p>
+    <button class="btn" id="again">Ride again</button>
+  </div>
+</section>
+
+<!-- lesson -->
+<div class="lesson" id="lesson">
+  <div class="dialog" id="dialog"></div>
+  <div class="tab"><span id="lang">CSS</span><small id="stopNo">STOP 1 / 3</small></div>
+  <div class="editor"><div class="gutter" id="gutter"></div><div class="code" id="code"></div></div>
+  <div class="hint" id="hint"></div>
+  <div class="actions" id="actions"></div>
+</div>
+<button class="btn" id="continue">Continue</button>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+/* ===================================================================
+   CONFIG: video + the three stops (times in seconds).
+   To re-time a stop, change `at`. The video loops [at, at + hold]
+   while you code.
+   =================================================================== */
+const VIDEO_ID = "v4xZUr0BEfE";
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const PAINT_HINT = "Any colour (<b>crimson</b>, <b>#1e5aa8</b>) or a texture: <b>gold</b>, <b>fire</b>, <b>water</b>, <b>snow</b>, <b>galaxy</b>.";
+const isPaint = v => v.toLowerCase() in TEXTURES || CSS.supports("color", v);
+const paintName = v => (v.toLowerCase() in TEXTURES ? v.toLowerCase() : v);
+
+/* Each stop freezes on a real frame of the video (assets/*.webp) and paints ONE part of it, like dojacode's nails.
+   part(h, s, l)  -> 0..1   which pixels count as that part (by hue / saturation / lightness)
+   region         -> polygon(s) in frame pixels that the part must be inside (hand-traced)
+   exclude        -> polygon(s) to keep out
+   tone           -> how the pixel's own light & shadow is carried into the new paint            */
+/* stop-mark icons (24x24 line icons, drawn in currentColor) */
+const ICONS = {
+  // deel: robe with long sleeves and the diagonal overlap closure
+  Jacket: '<path d="M8 3 4 5 2 12.5l3 .8L6.5 9.5V21h11V9.5l1.5 3.8 3-.8L20 5l-4-2-4 3.5z"/><path d="M12 6.5 17.5 11"/><path d="M6.5 16h11"/>',
+  // mountains with the sun
+  Nature: '<path d="M1.5 20 8 9l4 6.5 3-4.5 7.5 9z"/><circle cx="17.5" cy="5.5" r="2.2"/>',
+  // horse head fiddle: big carved horse head, the neck, trapezoid body
+  Fiddle: '<path d="M14.5 12.5V5.6c0-2-1.5-3.6-3.6-3.6H9.2L3.6 5.2l.9 2.8 4.2-.7 1.8 1.8"/><path d="M12.9 2.1 14.2.6"/><circle cx="7.6" cy="4.6" r=".5" fill="currentColor"/><path d="M14.5 12.5v4"/><path d="M10.4 16.5h8.2l1.4 6H9z"/><path d="M3.5 21.5 21 12"/>',
+};
+const iconSvg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || '<path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/>'}</svg>`;
+
+const STOPS = [
+  {
+    at: 112.0, hold: 1.2, name: "Jacket", lang: "HTML",
+    frame: "assets/jacket-1-52.webp",
+    region: [[[640, 300], [690, 248], [780, 212], [880, 172], [945, 215], [960, 252], [1060, 252], [1120, 212], [1232, 258], [1292, 300], [1348, 360], [1348, 470], [1242, 472], [1232, 665], [778, 665], [792, 520], [720, 432], [650, 398]]],
+    exclude: [[[905, 452], [1150, 488], [1146, 665], [912, 665]]],                 // the fiddle's body
+    part: (h, s, l) => clamp01((0.30 - l) / 0.12) * clamp01((0.55 - s) / 0.2),     // dark, unsaturated leather
+    tone: { base: 0.08, gain: 2.6, tex: [0.25, 3.0] },                              // black leather: lift it so colour shows
+    intro: "Freeze! That black leather deel has seen a hundred winters. Dye it, and only the deel. Skin, fiddle and mountains stay real.",
+    lines: [
+      "<!-- Dye the warrior's deel -->",
+      "",
+      "<warrior>",
+      "  <deel color=\"{{slot}}\"></deel>",
+      "  <morin-khuur></morin-khuur>",
+      "</warrior>",
+    ],
+    placeholder: "______",
+    chips: ["crimson", "#1e5aa8", "gold", "fire", "galaxy"],
+    hint: "HTML elements carry <b>attributes</b> like <b>color=\"…\"</b>. This one is on the <b>&lt;deel&gt;</b> only, so nothing else in the frame changes. " + PAINT_HINT,
+    fail: "No tailor has that dye. Try crimson, #1e5aa8, or a texture like gold or fire.",
+    success: v => `Deel dyed ${v}. Every stitch is a story. Try another, or ride on.`,
+  },
+  {
+    at: 124.0, hold: 1.4, name: "Nature", lang: "JavaScript",
+    frame: "assets/canyon-2-04.webp",
+    part: (h, s) => (h <= 40 || h >= 345 ? 1 : h < 62 ? 1 - (h - 40) / 22 : 0) * clamp01((s - 0.1) / 0.18),   // warm red-brown rock & sand
+    intro: "Freeze! This frame is now pixels your code can touch. Paint the land, and only the land. The sky stays the sky.",
+    lines: [
+      "// Repaint the land, pixel by pixel",
+      "",
+      "const pixels = frame.getImageData(0, 0, w, h);",
+      "",
+      "for (const px of pixels) {",
+      "  if (isLand(px)) px.paint(\"{{slot}}\");",
+      "}",
+    ],
+    placeholder: "_______",
+    chips: ["olivedrab", "#3a6ea5", "gold", "fire", "water", "snow", "galaxy"],
+    hint: "A video frame is just a grid of pixels. The loop visits every one, and <b>isLand()</b> checks if it's the warm red-brown of rock and sand. Only those get painted. " + PAINT_HINT,
+    fail: "The land doesn't know that one. Try olivedrab, or a texture: fire, water, gold, snow, galaxy.",
+    success: v => `The canyon turns ${v}. Same rocks, same shadows, new land. Try another, or ride on.`,
+  },
+  {
+    at: 235.0, hold: 1.2, name: "Fiddle", lang: "CSS",
+    frame: "assets/horsehead-3-55.webp",
+    region: [[[495, 262], [540, 212], [610, 180], [700, 138], [790, 95], [850, 60], [885, 35], [905, 8], [935, 0], [955, 25], [935, 62], [968, 95], [958, 138], [935, 160], [992, 182], [1062, 262], [1112, 360], [1142, 452], [1162, 560], [1172, 666], [428, 666], [440, 588], [482, 518], [540, 470], [622, 455], [700, 466], [760, 430], [805, 398], [830, 368], [700, 392], [640, 392], [580, 372], [522, 322]]],
+    part: (h, s, l) => (h >= 165 && h <= 240 ? 1 : 0) * clamp01((s - 0.25) / 0.2),  // blue & turquoise enamel (silver stays silver)
+    skyKey: [[1700, 150], [150, 120]],                                              // sky is teal too: keep pixels that look like it out
+    intro: "3:55. The horse head, up close. Paint its enamel. The silver filigree stays silver, like dojacode's nails.",
+    lines: [
+      "/* Paint the horse head's enamel */",
+      "",
+      ".morin-khuur .horse-head .enamel {",
+      "  background: {{slot}};",
+      "  mix-blend-mode: color;",
+      "}",
+    ],
+    placeholder: "______",
+    chips: ["crimson", "gold", "#7a2cff", "fire", "galaxy"],
+    hint: "The selector <b>.morin-khuur .horse-head .enamel</b> targets only the blue enamel. <b>mix-blend-mode: color</b> keeps its shine and shadows and swaps the colour. " + PAINT_HINT,
+    fail: "That's not a colour or texture. Try crimson, gold, or fire.",
+    success: v => `The horse head burns ${v}. Same silver, same shine. Try another, or ride on.`,
+  },
+];
+// shared behaviour: every stop paints its part of a frozen frame
+const clamp01 = x => Math.min(1, Math.max(0, x));
+STOPS.forEach(S => Object.assign(S, {
+  check: isPaint, normalize: paintName,
+  onEnter: () => showFrame(),
+  apply: v => paintPart(v),
+}));
+
+/* ================= state ================= */
+const $ = id => document.getElementById(id);
+let held = false;   // user pressed pause
+let player, ready = false, mode = "intro", next = 0, current = -1, solved = false, muted = false, typer;
+
+function setMode(m) {
+  mode = m;
+  document.body.className = m + (held ? " held" : "");
+}
+
+/* play / pause / stop */
+function setHeld(h) {
+  held = h;
+  document.body.classList.toggle("held", h);
+  if (h) player.pauseVideo(); else player.playVideo();
+}
+function togglePlay() {
+  if (!ready || mode === "intro" || mode === "outro") return;
+  if (mode === "stopped") { held = false; seekAnywhere(0); return; }
+  setHeld(!held);
+}
+function stopAll() {
+  if (!ready) return;
+  clearEffects();
+  $("continue").classList.remove("show");
+  $("outro").classList.add("hide");
+  document.querySelectorAll(".star").forEach(s => s.classList.remove("done", "on"));
+  next = 0; held = true;
+  player.seekTo(0, true); player.pauseVideo();
+  setMode("stopped");
+}
+
+/* ================= YouTube player ================= */
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player("yt", {
+    videoId: VIDEO_ID,
+    playerVars: { cc_load_policy: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, origin: location.origin },
+    events: {
+      onReady: () => { try { player.unloadModule("captions"); player.unloadModule("cc"); } catch (e) {} ready = true; $("start").disabled = false; $("start").textContent = "Start"; buildTimeline(); },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.PLAYING) { try { player.unloadModule("captions"); } catch (err) {} }
+        if (e.data === YT.PlayerState.ENDED) finish();
+      },
+    },
+  });
+}
+
+const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const duration = () => player.getDuration() || 352;
+
+function buildTimeline() {
+  const track = $("track");
+  STOPS.forEach((s, i) => {
+    const st = document.createElement("button");
+    st.className = "star"; st.title = `Jump to stop ${i + 1}: ${s.name} (${fmt(s.at)})`;
+    st.innerHTML = `<span class="gem">${iconSvg(s.name)}</span><span class="lab">${fmt(s.at)} · ${s.name}</span>`;
+    const tick = document.createElement("span"); tick.className = "tick";
+    tick.style.left = (s.at / duration() * 100) + "%"; track.appendChild(tick);
+    st.onclick = e => { e.stopPropagation(); jumpToStop(i); };
+    track.appendChild(st);
+  });
+  layoutStars(); addEventListener("resize", layoutStars);
+  // click anywhere on the bar to seek
+  const timeAt = e => { const r = track.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * duration(); };
+  track.addEventListener("mousemove", e => { const t = timeAt(e); $("tip").textContent = fmt(t); $("tip").style.left = (t / duration() * 100) + "%"; });
+  track.addEventListener("click", e => seekAnywhere(timeAt(e)));
+}
+
+/* place each stop mark on its time; push marks apart if they would overlap,
+   and flip every other crowded label above the bar so labels never collide */
+function layoutStars() {
+  const W = $("track").clientWidth, GAP = 40, stars = [...document.querySelectorAll(".star")];
+  const x = STOPS.map(s => s.at / duration() * W);
+  const pos = [...x];
+  for (let i = 1; i < pos.length; i++) pos[i] = Math.max(pos[i], pos[i - 1] + GAP);          // push right
+  for (let i = pos.length - 1; i >= 0; i--) {                                                  // keep inside, pull back left
+    pos[i] = Math.min(pos[i], (i === pos.length - 1 ? W : pos[i + 1] - GAP));
+  }
+  // centre each crowded group over its real times
+  stars.forEach((st, i) => {
+    st.style.left = pos[i] + "px";
+    const crowded = i > 0 && x[i] - x[i - 1] < 120 && !stars[i - 1].classList.contains("up");
+    st.classList.toggle("up", crowded);
+  });
+}
+
+/* jump straight into a stop */
+function jumpToStop(i) {
+  held = false;
+  clearEffects();
+  $("outro").classList.add("hide");
+  player.seekTo(STOPS[i].at, true); player.playVideo();
+  enterStop(i);
+}
+
+/* seek to any time; the next stop ahead of it will still catch the video */
+function seekAnywhere(t) {
+  held = false;
+  clearEffects();
+  $("outro").classList.add("hide");
+  $("continue").classList.remove("show");
+  next = STOPS.findIndex(s => s.at + 0.5 > t); if (next < 0) next = STOPS.length;
+  player.setVolume(muted ? 0 : 100);
+  player.seekTo(t, true); player.playVideo();
+  setMode("playing");
+}
+
+/* main loop: watch the playhead */
+setInterval(() => {
+  if (!ready) return;
+  const t = player.getCurrentTime();
+  $("fill").style.width = (t / duration() * 100) + "%";
+  $("clock").textContent = `${fmt(t)} / ${fmt(duration())}`;
+  if (mode === "playing" && next < STOPS.length && t >= STOPS[next].at && t < STOPS[next].at + 4) enterStop(next);
+  if (mode === "paused" && !held) {
+    const s = STOPS[current];
+    if (t >= s.at + s.hold || t < s.at - 1) player.seekTo(s.at, true);   // loop the moment
+  }
+}, 80);
+
+function enterStop(i) {
+  current = i; next = i + 1; solved = false;
+  setMode("paused");
+  player.setVolume(muted ? 0 : 18);                                        // music keeps breathing, quietly
+  document.querySelectorAll(".star").forEach((s, k) => s.classList.toggle("on", k === i));
+  document.querySelectorAll(".star")[i]?.classList.add("done");
+  $("continue").classList.remove("show");
+  STOPS[i].onEnter?.();
+  renderLesson(i);
+}
+
+function resume() {
+  held = false;
+  clearEffects();
+  document.querySelectorAll(".star").forEach(s => s.classList.remove("on"));
+  $("continue").classList.remove("show");
+  player.setVolume(muted ? 0 : 100);
+  player.seekTo(STOPS[current].at + STOPS[current].hold, true);
+  player.playVideo();
+  setMode("playing");
+}
+
+function finish() {
+  setMode("outro");
+  $("outro").classList.remove("hide");
+}
+
+function clearEffects() {
+  $("fx").style.filter = "";
+  $("dye").style.opacity = 0;
+  hideFrame();
+}
+
+/* ================= lesson UI ================= */
+function renderLesson(n) {
+  const S = STOPS[n];
+  $("lang").textContent = S.lang;
+  $("stopNo").textContent = `STOP ${n + 1} / 3`;
+  const slotLine = S.lines.findIndex(l => l.includes("{{slot}}"));
+  $("gutter").innerHTML = S.lines.map((_, i) => `<div class="${i === slotLine ? "cur" : ""}">${i + 1}</div>`).join("");
+  $("code").innerHTML = S.lines.map((l, i) => {
+    if (i === 0) return `<div class="cm">${esc(l)}<button class="help" id="helpBtn" title="Hint">?</button></div>`;
+    if (i === slotLine) {
+      const [a, b] = l.split("{{slot}}");
+      return `<div class="ln cur">${esc(a)}<input class="slot" id="slot" spellcheck="false" autocomplete="off" placeholder="${S.placeholder}" size="${S.placeholder.length}" />${esc(b)}</div>`;
+    }
+    return `<div class="ln">${esc(l) || " "}</div>`;
+  }).join("");
+  $("hint").innerHTML = S.hint; $("hint").classList.remove("open");
+  $("actions").innerHTML = `<span class="lbl">Try</span>` + S.chips.map(c => `<button class="chip">${c}</button>`).join("") + `<button class="run" id="runBtn">RUN ▶</button>`;
+
+  const slot = $("slot");
+  const fit = () => { slot.size = Math.max(S.placeholder.length, slot.value.length + 1); };
+  slot.addEventListener("input", () => { fit(); slot.classList.remove("bad"); });
+  slot.addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+  $("helpBtn").onclick = () => $("hint").classList.toggle("open");
+  $("runBtn").onclick = run;
+  $("actions").querySelectorAll(".chip").forEach(c => c.onclick = () => { slot.value = c.textContent; fit(); run(); });
+
+  type(S.intro);
+  setTimeout(() => slot.focus({ preventScroll: true }), 1000);
+}
+
+function run() {
+  const S = STOPS[current], slot = $("slot"), raw = slot.value.trim();
+  if (!S.check(raw)) { slot.classList.remove("bad", "ok"); void slot.offsetWidth; slot.classList.add("bad"); type(S.fail); return; }
+  const v = S.normalize(raw);
+  slot.classList.add("ok");
+  S.apply(v);
+  type(S.success(v));
+  if (!solved) { solved = true; setTimeout(() => { if (mode === "paused") $("continue").classList.add("show"); }, 1200); }
+}
+
+function type(text) {
+  clearInterval(typer);
+  const el = $("dialog"); let i = 0;
+  typer = setInterval(() => {
+    i++; el.innerHTML = esc(text.slice(0, i)) + '<span class="caret"></span>';
+    if (i >= text.length) clearInterval(typer);
+  }, 24);
+}
+
+/* ================= frozen frame + part recolour =================
+   Like dojacode: the frame is frozen, then code changes only one part of it.
+   mask = part(colour test) x region(hand-traced polygon, softened) x not(exclude).  */
+const still = { stop: null, src: null, mask: null, w: 0, h: 0 };
+const frameCache = {};
+
+function polyAlpha(w, h, polys, blur) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const ctx = c.getContext("2d"); ctx.filter = `blur(${blur}px)`; ctx.fillStyle = "#fff";
+  for (const poly of polys) { ctx.beginPath(); poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill(); }
+  return ctx.getImageData(0, 0, w, h).data;
+}
+
+function loadFrame(S) {
+  if (frameCache[S.frame]) { Object.assign(still, frameCache[S.frame]); return Promise.resolve(); }
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.width, h = img.height, c = document.createElement("canvas"); c.width = w; c.height = h;
+      const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, w, h).data, mask = new Float32Array(w * h);
+      const inR = S.region ? polyAlpha(w, h, S.region, 6) : null, outR = S.exclude ? polyAlpha(w, h, S.exclude, 4) : null;
+      const keys = (S.skyKey || []).map(([x, y]) => { const i = (y * w + x) * 4; return [data[i], data[i + 1], data[i + 2]]; });
+      for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+        let m = inR ? inR[i] / 255 : 1;
+        if (outR) m *= 1 - outR[i] / 255;
+        if (!m) continue;
+        const [hh, ss, ll] = hsl(data[i], data[i + 1], data[i + 2]);
+        m *= S.part(hh, ss, ll);
+        for (const [kr, kg, kb] of keys) {
+          const d = Math.hypot(data[i] - kr, data[i + 1] - kg, data[i + 2] - kb);
+          m *= clamp01((d - 14) / 18);                          // almost exactly the sky's colour? leave it
+        }
+        mask[p] = m;
+      }
+      frameCache[S.frame] = { stop: S, src: data, mask, w, h };
+      Object.assign(still, frameCache[S.frame]);
+      res();
+    };
+    img.src = S.frame;
+  });
+}
+
+function hsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h *= 60; if (h < 0) h += 360;
+  return [h, s, l];
+}
+function rgbOf(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+}
+function cssRgb(color) {
+  const c = document.createElement("canvas").getContext("2d"); c.fillStyle = color; c.fillRect(0, 0, 1, 1);
+  return c.getImageData(0, 0, 1, 1).data;
+}
+
+/* ---- textures, like dojacode's nails_fire.jpg / nails_water.jpg, but generated ---- */
+function noise2(w, h, scale, seed = 1) {                     // smooth value noise, 0..1
+  const gw = Math.ceil(w / scale) + 2, gh = Math.ceil(h / scale) + 2, g = new Float32Array(gw * gh);
+  for (let i = 0; i < g.length; i++) { const v = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453; g[i] = v - Math.floor(v); }
+  const out = new Float32Array(w * h), sm = t => t * t * (3 - 2 * t);
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+    const fx = xx / scale, fy = y / scale, ix = fx | 0, iy = fy | 0, tx = sm(fx - ix), ty = sm(fy - iy);
+    const a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1];
+    out[y * w + xx] = a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+  }
+  return out;
+}
+const lerp3 = (c1, c2, t) => [c1[0] + (c2[0] - c1[0]) * t, c1[1] + (c2[1] - c1[1]) * t, c1[2] + (c2[2] - c1[2]) * t];
+const ramp = (stops, t) => { t = Math.min(.999, Math.max(0, t)); const n = stops.length - 1, i = Math.floor(t * n); return lerp3(stops[i], stops[i + 1], t * n - i); };
+const TEXTURES = {
+  gold:   (x, y, n1, n2) => ramp([[90, 55, 10], [200, 150, 50], [255, 225, 130], [180, 120, 30]], n1 * .7 + n2 * .5),
+  fire:   (x, y, n1, n2, h) => ramp([[60, 0, 0], [200, 30, 0], [255, 120, 0], [255, 230, 120]], (1 - y / h) * .55 + n1 * .6),
+  water:  (x, y, n1, n2) => ramp([[5, 30, 70], [20, 90, 150], [90, 180, 220], [220, 245, 255]], .5 + .35 * Math.sin(x / 38 + n1 * 9) * n2 + n1 * .2),
+  snow:   (x, y, n1, n2) => ramp([[170, 185, 205], [225, 232, 242], [255, 255, 255]], n1 * .6 + n2 * .6),
+  galaxy: (x, y, n1, n2) => { const c = ramp([[10, 5, 40], [70, 20, 110], [200, 60, 160], [40, 120, 200]], n1 * .8 + n2 * .4);
+                              return ((x * 7919 + y * 104729) % 997) < 4 ? [255, 255, 255] : c; },
+};
+const texCache = {};
+function textureData(name) {
+  const key = name + still.w + "x" + still.h;
+  if (texCache[key]) return texCache[key];
+  const w = still.w, h = still.h, n1 = noise2(w, h, 140, 3), n2 = noise2(w, h, 45, 7), out = new Uint8ClampedArray(w * h * 3);
+  for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
+    const [R, G, B] = TEXTURES[name](x, y, n1[p], n2[p], h); out[p * 3] = R; out[p * 3 + 1] = G; out[p * 3 + 2] = B;
+  }
+  return (texCache[key] = out);
+}
+
+/* draw the frame (optionally with the land recoloured) and cross-fade it in */
+function drawFrame(color) {
+  const cv = document.createElement("canvas"); cv.className = "still"; cv.width = still.w; cv.height = still.h;
+  const ctx = cv.getContext("2d"), out = ctx.createImageData(still.w, still.h), o = out.data, src = still.src;
+  o.set(src);
+  if (color && color in TEXTURES) {
+    // texture: keep the rock's light & shadow (its lightness), take the texture's colour
+    const tex = textureData(color), tt = still.stop.tone?.tex || [0.35, 1.5];
+    for (let i = 0, p = 0; i < src.length; i += 4, p++) {
+      const w = still.mask[p]; if (!w) continue;
+      const [, , l] = hsl(src[i], src[i + 1], src[i + 2]), shade = Math.min(1.5, tt[0] + l * tt[1]);
+      for (let k = 0; k < 3; k++) o[i + k] = src[i + k] + (Math.min(255, tex[p * 3 + k] * shade) - src[i + k]) * w;
+    }
+  } else if (color) {
+    const [tr, tg, tb] = cssRgb(color), [th, ts, tl] = hsl(tr, tg, tb), { base = 0, gain = 1 } = still.stop.tone || {};
+    for (let i = 0, p = 0; i < src.length; i += 4, p++) {
+      const w = still.mask[p]; if (!w) continue;
+      const [, sat, l] = hsl(src[i], src[i + 1], src[i + 2]);
+      // keep the pixel's light & shadow, take the new colour's hue; lift/darken toward the new colour's tone
+      const nl = Math.min(0.92, Math.max(0, base + l * gain + (tl - 0.45) * 0.4));
+      const [nr, ng, nb] = rgbOf(th, Math.min(ts, ts * (0.3 + sat * 0.9)), nl);
+      o[i] = src[i] + (nr - src[i]) * w; o[i + 1] = src[i + 1] + (ng - src[i + 1]) * w; o[i + 2] = src[i + 2] + (nb - src[i + 2]) * w;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  const box = $("frames"); box.appendChild(cv);
+  requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add("show")));
+  setTimeout(() => { while (box.children.length > 1) box.firstChild.remove(); }, 1100);   // drop the old frame after the fade
+}
+
+async function showFrame() { await loadFrame(STOPS[current]); if (mode === "paused") drawFrame(null); }
+async function paintPart(color) { await loadFrame(STOPS[current]); drawFrame(color); }
+function hideFrame() {
+  const box = $("frames");
+  [...box.children].forEach(c => c.classList.remove("show"));
+  setTimeout(() => { if (mode !== "paused") box.innerHTML = ""; }, 1000);
+}
+
+/* ================= dust motes during stops ================= */
+(function dust() {
+  const cv = $("dust"), ctx = cv.getContext("2d"); let W, H; const P = [];
+  const size = () => { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; };
+  size(); addEventListener("resize", size);
+  for (let i = 0; i < 80; i++) P.push({ x: Math.random(), y: Math.random(), r: Math.random() * 2 + .4, vx: (Math.random() - .3) * .0003, vy: -Math.random() * .0004 - .0001, a: Math.random() * .6 + .2 });
+  (function frame() {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of P) {
+      p.x += p.vx; p.y += p.vy; if (p.y < -.02) { p.y = 1.02; p.x = Math.random(); }
+      ctx.beginPath(); ctx.arc(p.x * W, p.y * H, p.r * devicePixelRatio, 0, 7); ctx.fillStyle = `rgba(255,215,140,${p.a})`; ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  })();
+})();
+
+/* ================= wiring ================= */
+$("start").onclick = () => {
+  if (!ready) return;
+  $("intro").classList.add("hide");
+  next = 0; player.setVolume(muted ? 0 : 100); player.seekTo(0, true); player.playVideo();
+  setMode("playing");
+};
+$("continue").onclick = resume;
+$("playBtn").onclick = togglePlay;
+$("stopBtn").onclick = stopAll;
+addEventListener("keydown", e => {
+  if (e.code === "Space" && document.activeElement?.tagName !== "INPUT") { e.preventDefault(); togglePlay(); }
+});
+$("skip").onclick = () => {
+  if (next < STOPS.length) player.seekTo(STOPS[next].at - 3, true);
+  else player.seekTo(player.getDuration() - 2, true);
+};
+$("again").onclick = () => {
+  held = false;
+  $("outro").classList.add("hide");
+  document.querySelectorAll(".star").forEach(s => s.classList.remove("done", "on"));
+  clearEffects(); next = 0; player.seekTo(0, true); player.playVideo(); setMode("playing");
+};
+$("mute").onclick = e => {
+  muted = !muted; e.target.textContent = "Sound: " + (muted ? "off" : "on");
+  player.setVolume(muted ? 0 : mode === "paused" ? 18 : 100);
+};
+addEventListener("keydown", e => { if (e.key === "Enter" && $("continue").classList.contains("show") && document.activeElement !== $("slot")) resume(); });
+</script>
+</body>
+</html>
