@@ -814,7 +814,7 @@ function present(img, how, color) {
     const t0 = performance.now();
     (function fade(now) {
       if (!cv.isConnected) return;
-      const k = Math.min(1, (now - t0) / 900); cv.style.opacity = k * k * (3 - 2 * k);
+      const k = clamp01((now - t0) / 900); cv.style.opacity = k * k * (3 - 2 * k);
       if (k < 1) return requestAnimationFrame(fade);
       cv.style.opacity = ""; cv.classList.add("show"); cv.classList.remove("now");
       cleanup();
@@ -830,9 +830,12 @@ function present(img, how, color) {
                             tx.globalCompositeOperation = "destination-in"; tx.drawImage(still.maskCanvas, 0, 0); tx.globalCompositeOperation = "source-over";
                             fxx.drawImage(tmp, 0, 0); };
   const t0 = performance.now(), D1 = 1150, D2 = 1000;
+  setTimeout(() => {                                                     // safety net: the paint always lands, even if the animation stops
+    if (!cv.done && cv.isConnected) { cv.done = true; ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, W, H); ctx.putImageData(img, 0, 0); fxx.clearRect(0, 0, W, H); cleanup(); }
+  }, D1 + 400);
   (function step(now) {
     if (token !== animToken || !cv.isConnected) return;
-    const t = Math.min(1, (now - t0) / D1), e = 1 - Math.pow(1 - t, 3), rad = e * RMAX;
+    const t = clamp01((now - t0) / D1), e = 1 - Math.pow(1 - t, 3), rad = e * RMAX;     // rAF time can be a little before t0: clamp
     fxx.clearRect(0, 0, W, H);
     if (t < 1) {
       ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, W, H); ctx.drawImage(pc, 0, 0);
@@ -841,14 +844,14 @@ function present(img, how, color) {
       g.addColorStop(0, "#000"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = "source-over";
       masked(x => {                                                     // glowing front of the wave, only on the part
-        const rg = x.createRadialGradient(cx, cy, Math.max(0, rad - 140), cx, cy, rad + 20);
+        const rg = x.createRadialGradient(cx, cy, Math.max(0, rad - 140), cx, cy, Math.max(1, rad + 20));
         rg.addColorStop(0, `rgba(${glow},0)`); rg.addColorStop(.72, `rgba(${glow},${0.95 * (1 - t * .5)})`); rg.addColorStop(1, `rgba(${glow},0)`);
         x.fillStyle = rg; x.fillRect(0, 0, W, H);
       });
       return requestAnimationFrame(step);
     }
     if (!cv.done) { cv.done = true; ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, W, H); ctx.putImageData(img, 0, 0); cleanup(); }
-    const u = (now - t0 - D1) / D2;
+    const u = clamp01((now - t0 - D1) / D2);
     if (u >= 1) { fxx.clearRect(0, 0, W, H); return; }
     masked(x => {                                                       // a sheen of light sweeps across the new paint
       const bx = -900 + u * (W + 1400), lg = x.createLinearGradient(bx, 0, bx + 520, H);
