@@ -30,6 +30,8 @@
            width: max(100vw, calc(100vh * var(--ar))); height: max(100vh, calc(100vw / var(--ar)));
            pointer-events: none; opacity: 0; transition: opacity 1s ease; }
   .still.show { opacity: 1; }
+  .still.now { transition: none; }
+  .still.fxl { mix-blend-mode: screen; z-index: 2; }
   #dye { position: absolute; inset: 0; mix-blend-mode: color; opacity: 0; transition: opacity 1.4s ease, background 1s; pointer-events: none; }
   #shade { position: absolute; inset: 0; pointer-events: none; transition: opacity 1s;
            background: linear-gradient(90deg, rgba(0,0,0,.7) 0%, rgba(0,0,0,.15) 45%, rgba(0,0,0,0) 70%); opacity: 0; }
@@ -59,7 +61,38 @@
   .screen { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; text-align: center; padding: 24px;
             background: radial-gradient(ellipse at 50% 40%, #3a1a0b 0%, #120b07 60%, #000 100%); transition: opacity 1s, visibility 1s; }
   .screen.hide { opacity: 0; visibility: hidden; }
-  #outro { background: rgba(0,0,0,.6); backdrop-filter: blur(6px); }
+  #outro { background: rgba(0,0,0,.72); backdrop-filter: blur(8px); overflow-y: auto; align-items: start; }
+  #outro .content { padding: 70px 0 40px; width: min(980px, 100%); }
+  #outro h1 { font-size: clamp(44px, 7vw, 100px); }
+  #outro .lede { max-width: 640px; font-size: 15px; margin-bottom: 30px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 0 auto 34px; text-align: left; }
+  .card { border: 1px solid rgba(232,181,74,.35); border-radius: 14px; overflow: hidden; background: rgba(15,8,3,.7);
+          opacity: 0; transform: translateY(18px); transition: all .7s ease; }
+  #outro:not(.hide) .card { opacity: 1; transform: none; }
+  #outro:not(.hide) .card:nth-child(2) { transition-delay: .25s; } #outro:not(.hide) .card:nth-child(3) { transition-delay: .5s; }
+  .card img { display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; }
+  .card .body { padding: 12px 16px 16px; }
+  .card .meta { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); opacity: .8; }
+  .card h3 { font-family: var(--display); font-size: 22px; letter-spacing: .06em; text-transform: uppercase; margin: 6px 0 8px; }
+  .card code { display: block; font-size: 12px; color: #b8ff9a; background: rgba(0,0,0,.4); padding: 6px 10px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card code.none { color: rgba(244,230,200,.45); }
+  .card p { font-size: 12px; line-height: 1.6; opacity: .75; margin-top: 8px; }
+  .closing { font-size: 13px; line-height: 1.8; opacity: .7; max-width: 560px; margin: 26px auto 0; }
+  @media (max-width: 860px) { .cards { grid-template-columns: 1fr; } }
+
+  /* intro banner (The HU's official site artwork) */
+  #intro { background: #04060a; overflow: hidden; }
+  #intro .banner { position: absolute; inset: 0; background: url("https://images.squarespace-cdn.com/content/v1/67ca690245568f0f275bd695/55a8caad-cd56-4211-8ae4-5f89dee8a241/The+Real+You+cover.png?format=2500w") center 22% / cover no-repeat;
+                   animation: kenburns 28s ease-in-out infinite alternate; }
+  #intro .banner::after { content: ""; position: absolute; inset: 0;
+                   background: linear-gradient(180deg, rgba(4,6,10,.25) 0%, rgba(4,6,10,.45) 40%, rgba(4,6,10,.9) 78%, #04060a 100%),
+                               radial-gradient(ellipse at 50% 35%, transparent 35%, rgba(0,0,0,.55) 100%); }
+  @keyframes kenburns { from { transform: scale(1.02); } to { transform: scale(1.12) translateY(-1.5%); } }
+  #intro .content { position: relative; z-index: 1; align-self: end; padding-bottom: 8vh; }
+  #intro h1 { filter: drop-shadow(0 6px 30px rgba(0,0,0,.8)); }
+  #intro .lede { text-shadow: 0 2px 12px #000; opacity: .95; }
+  .credit { position: absolute; z-index: 1; left: 0; right: 0; bottom: 14px; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; opacity: .45; }
+  .credit a { text-decoration: underline; color: inherit; }
   .frame { position: absolute; inset: 40px 40px 60px; border: 1px solid rgba(244,230,200,.5); border-radius: 60px 60px 0 0; pointer-events: none; }
   .kicker { font-size: 12px; letter-spacing: .4em; text-transform: uppercase; color: var(--gold); margin-bottom: 18px; }
   h1 { font-family: var(--display); font-weight: 700; font-size: clamp(56px, 11vw, 150px); line-height: .9; letter-spacing: .04em; text-transform: uppercase;
@@ -125,12 +158,21 @@
   @keyframes shake { 20%,60% { transform: translateX(-5px); } 40%,80% { transform: translateX(5px); } }
   .help { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--gold); border-radius: 50%; color: var(--gold); font-size: 13px; font-weight: 700; margin-left: 10px; vertical-align: 1px; }
   .help:hover { background: var(--gold); color: var(--night); }
-  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 24px 22px 76px; background: rgba(20,10,4,.6); font-size: 12px; }
-  .actions .lbl { opacity: .5; letter-spacing: .15em; text-transform: uppercase; margin-right: 4px; }
-  .chip { border: 1px solid rgba(232,181,74,.5); color: var(--gold); padding: 4px 12px; border-radius: 99px; }
-  .chip:hover { background: rgba(232,181,74,.18); }
-  .run { margin-left: auto; background: var(--gold); color: var(--night); font-weight: 700; padding: 6px 16px; border-radius: 4px; letter-spacing: .1em; }
-  .hint { padding: 0 24px 0 76px; background: rgba(20,10,4,.6); font-size: 12.5px; line-height: 1.7; color: #ffd98a; max-height: 0; overflow: hidden; transition: max-height .4s, padding .4s; }
+  .tab .right { display: flex; align-items: center; gap: 16px; }
+  .run { background: var(--gold); color: var(--night); font-weight: 700; padding: 5px 14px; border-radius: 4px; letter-spacing: .1em; font-size: 12px; }
+  .run:hover { background: #ffd27a; }
+  .editor { padding-bottom: 6px; }
+  /* autocomplete, like a real code editor */
+  .suggest { position: absolute; z-index: 5; min-width: 230px; max-height: 248px; overflow-y: auto; background: rgba(18,10,4,.97); border: 1px solid rgba(232,181,74,.45);
+             border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.6); font-size: 13px; padding: 4px; display: none; }
+  .suggest.open { display: block; }
+  .suggest .opt { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+  .suggest .opt.sel, .suggest .opt:hover { background: rgba(232,181,74,.2); }
+  .suggest .sw { width: 16px; height: 16px; border-radius: 4px; flex: none; border: 1px solid rgba(255,255,255,.25); display: grid; place-items: center; font-size: 11px; }
+  .suggest .v { color: #fff; } .suggest .v b { color: var(--gold); }
+  .suggest .k { margin-left: auto; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .45; }
+  .suggest .foot { font-size: 10px; letter-spacing: .1em; opacity: .4; padding: 6px 10px 3px; border-top: 1px solid rgba(232,181,74,.15); margin-top: 4px; }
+  .hint { padding: 0 24px 0 76px; border-radius: 0 0 6px 0; background: rgba(20,10,4,.6); font-size: 12.5px; line-height: 1.7; color: #ffd98a; max-height: 0; overflow: hidden; transition: max-height .4s, padding .4s; }
   .hint.open { max-height: 160px; padding-top: 8px; padding-bottom: 6px; }
   #continue { position: fixed; right: 40px; bottom: 96px; z-index: 15; opacity: 0; transform: translateY(14px); pointer-events: none; transition: all .5s; }
   #continue.show { opacity: 1; transform: none; pointer-events: auto; }
@@ -176,33 +218,38 @@
 
 <!-- intro -->
 <section class="screen" id="intro">
+  <div class="banner"></div>
   <div class="frame"></div>
-  <div>
+  <div class="content">
     <div class="kicker">The first codable music video of the steppe</div>
     <h1>HU<br/>Code</h1>
-    <p class="lede">Watch “Yuve Yuve Yu” by The HU. At three moments the video stops, and it waits for your code. Light up the horse head fiddle, repaint the red canyon, and dye the warrior's deel.</p>
+    <p class="lede">Watch “Yuve Yuve Yu” by The HU. Three times the video freezes and hands you the code. Dye the warrior's deel, command the sky over the canyon, and repaint the horse head of the fiddle.</p>
     <button class="btn" id="start" disabled>Loading…</button>
-    <div class="small">Click for sound</div>
+    <div class="small">Sound on · about 6 minutes</div>
   </div>
+  <div class="credit">Banner © The HU, from <a href="https://www.thehuofficial.com/" target="_blank" rel="noopener">thehuofficial.com</a> · fan project, not affiliated with the band</div>
 </section>
 
 <!-- outro -->
 <section class="screen hide" id="outro">
-  <div>
-    <div class="kicker">Journey complete</div>
+  <div class="content">
+    <div class="kicker">The song is over · the steppe remembers</div>
     <h1>Eternal<br/>Blue Sky</h1>
-    <p class="lede">CSS that set a fiddle on fire, JavaScript that repainted a canyon, HTML that dyed a deel. That's the web in three moves.</p>
+    <p class="lede">Three times the song stood still, and three times the steppe listened to your code.
+      <b>HTML</b> dyed a warrior's deel. <b>JavaScript</b> called the weather down on a canyon. <b>CSS</b> repainted the horse head of a fiddle.</p>
+    <div class="cards" id="cards"></div>
     <button class="btn" id="again">Ride again</button>
+    <p class="closing">Every website you have ever opened is built from these same three languages: HTML for what things are, CSS for how they look, JavaScript for what they do. Today they played in a HU song.</p>
   </div>
 </section>
 
 <!-- lesson -->
 <div class="lesson" id="lesson">
   <div class="dialog" id="dialog"></div>
-  <div class="tab"><span id="lang">CSS</span><small id="stopNo">STOP 1 / 3</small></div>
+  <div class="tab"><span id="lang">CSS</span><span class="right"><small id="stopNo">STOP 1 / 3</small><button class="run" id="runBtn" title="Run (Enter)">RUN ▶</button></span></div>
   <div class="editor"><div class="gutter" id="gutter"></div><div class="code" id="code"></div></div>
   <div class="hint" id="hint"></div>
-  <div class="actions" id="actions"></div>
+  <div class="suggest" id="suggest"></div>
 </div>
 <button class="btn" id="continue">Continue</button>
 
@@ -229,8 +276,8 @@ const paintName = v => (v.toLowerCase() in TEXTURES ? v.toLowerCase() : v);
 const ICONS = {
   // deel: robe with long sleeves and the diagonal overlap closure
   Jacket: '<path d="M8 3 4 5 2 12.5l3 .8L6.5 9.5V21h11V9.5l1.5 3.8 3-.8L20 5l-4-2-4 3.5z"/><path d="M12 6.5 17.5 11"/><path d="M6.5 16h11"/>',
-  // mountains with the sun
-  Nature: '<path d="M1.5 20 8 9l4 6.5 3-4.5 7.5 9z"/><circle cx="17.5" cy="5.5" r="2.2"/>',
+  // weather: cloud with lightning
+  Nature: '<path d="M6.5 15h11a3.6 3.6 0 0 0 .5-7.2A5.2 5.2 0 0 0 8 7.4 3.8 3.8 0 0 0 6.5 15z"/><path d="M12.6 15.5 10.4 19h3.2l-2 3.6"/>',
   // horse head fiddle: big carved horse head, the neck, trapezoid body
   Fiddle: '<path d="M14.5 12.5V5.6c0-2-1.5-3.6-3.6-3.6H9.2L3.6 5.2l.9 2.8 4.2-.7 1.8 1.8"/><path d="M12.9 2.1 14.2.6"/><circle cx="7.6" cy="4.6" r=".5" fill="currentColor"/><path d="M14.5 12.5v4"/><path d="M10.4 16.5h8.2l1.4 6H9z"/><path d="M3.5 21.5 21 12"/>',
 };
@@ -258,26 +305,38 @@ const STOPS = [
     hint: "HTML elements carry <b>attributes</b> like <b>color=\"…\"</b>. This one is on the <b>&lt;deel&gt;</b> only, so nothing else in the frame changes. " + PAINT_HINT,
     fail: "No tailor has that dye. Try crimson, #1e5aa8, or a texture like gold or fire.",
     success: v => `Deel dyed ${v}. Every stitch is a story. Try another, or ride on.`,
+    suggestKind: "paint",
+    card: { title: "The deel", code: v => `<deel color="${v}">`, note: "HTML says what things are. You named the deel and gave it a colour." },
   },
   {
     at: 124.0, hold: 1.4, name: "Nature", lang: "JavaScript",
     frame: "assets/canyon-2-04.webp",
-    part: (h, s) => (h <= 40 || h >= 345 ? 1 : h < 62 ? 1 - (h - 40) / 22 : 0) * clamp01((s - 0.1) / 0.18),   // warm red-brown rock & sand
-    intro: "Freeze! This frame is now pixels your code can touch. Paint the land, and only the land. The sky stays the sky.",
+    // mask = the sky (blue or pale), above the far hills
+    region: [[[540, 0], [2000, 0], [2000, 112], [1700, 100], [1300, 104], [1000, 72], [800, 52], [640, 46]]],
+    part: (h, s, l) => Math.max((h >= 170 && h <= 250 ? 1 : 0) * clamp01((s - 0.06) / 0.1), clamp01((l - 0.74) / 0.08) * clamp01((0.35 - s) / 0.15)),
+    intro: "Freeze! The canyon is under your sky now. Tell it what weather to bring. The rocks, the river and the warrior will answer.",
     lines: [
-      "// Repaint the land, pixel by pixel",
+      "// Command the sky over the canyon",
       "",
-      "const pixels = frame.getImageData(0, 0, w, h);",
+      "const sky = scene.sky;",
       "",
-      "for (const px of pixels) {",
-      "  if (isLand(px)) px.paint(\"{{slot}}\");",
-      "}",
+      "sky.weather = \"{{slot}}\";",
+      "sky.render();",
     ],
     placeholder: "_______",
-    chips: ["olivedrab", "#3a6ea5", "gold", "fire", "water", "snow", "galaxy"],
-    hint: "A video frame is just a grid of pixels. The loop visits every one, and <b>isLand()</b> checks if it's the warm red-brown of rock and sand. Only those get painted. " + PAINT_HINT,
-    fail: "The land doesn't know that one. Try olivedrab, or a texture: fire, water, gold, snow, galaxy.",
-    success: v => `The canyon turns ${v}. Same rocks, same shadows, new land. Try another, or ride on.`,
+    suggestKind: "weather",
+    hint: "<b>scene.sky</b> is an object, and <b>weather</b> is one of its properties. Setting it re-grades every pixel of the land, repaints the sky, then animates rain, snow or lightning on top about 60 times a second. Try <b>rain</b>, <b>snow</b>, <b>storm</b>, <b>fog</b>, <b>sunset</b>, <b>night</b> or <b>clear</b>.",
+    fail: "The sky doesn't know that one. Try rain, snow, storm, fog, sunset or night.",
+    success: v => ({
+      rain: "Rain on the red canyon. The rocks go dark and wet. Try another sky, or ride on.",
+      snow: "Snow on the steppe. The warrior stands in the first winter. Try another, or ride on.",
+      storm: "Thunder over the canyon, the voice of the eternal sky. Try another, or ride on.",
+      fog: "Fog fills the valley. Only the near rocks remain. Try another, or ride on.",
+      sunset: "The sun goes down and the land burns orange. Try another, or ride on.",
+      night: "Night on the steppe. Stars over the canyon, the blue sky gone dark. Try another, or ride on.",
+      clear: "Clear skies, the canyon as the camera saw it. Try another, or ride on.",
+    })[v],
+    card: { title: "The sky", code: v => `sky.weather = "${v}";`, note: "JavaScript makes things happen. You changed the weather, frame by frame." },
   },
   {
     at: 235.0, hold: 1.2, name: "Fiddle", lang: "CSS",
@@ -285,7 +344,7 @@ const STOPS = [
     region: [[[495, 262], [540, 212], [610, 180], [700, 138], [790, 95], [850, 60], [885, 35], [905, 8], [935, 0], [955, 25], [935, 62], [968, 95], [958, 138], [935, 160], [992, 182], [1062, 262], [1112, 360], [1142, 452], [1162, 560], [1172, 666], [428, 666], [440, 588], [482, 518], [540, 470], [622, 455], [700, 466], [760, 430], [805, 398], [830, 368], [700, 392], [640, 392], [580, 372], [522, 322]]],
     part: (h, s, l) => (h >= 165 && h <= 240 ? 1 : 0) * clamp01((s - 0.25) / 0.2),  // blue & turquoise enamel (silver stays silver)
     skyKey: [[1700, 150], [150, 120]],                                              // sky is teal too: keep pixels that look like it out
-    intro: "3:55. The horse head, up close. Paint its enamel. The silver filigree stays silver, like dojacode's nails.",
+    intro: "Freeze! 3:55, the horse head of the morin khuur, up close. Repaint its enamel. The silver filigree stays silver.",
     lines: [
       "/* Paint the horse head's enamel */",
       "",
@@ -299,15 +358,38 @@ const STOPS = [
     hint: "The selector <b>.morin-khuur .horse-head .enamel</b> targets only the blue enamel. <b>mix-blend-mode: color</b> keeps its shine and shadows and swaps the colour. " + PAINT_HINT,
     fail: "That's not a colour or texture. Try crimson, gold, or fire.",
     success: v => `The horse head burns ${v}. Same silver, same shine. Try another, or ride on.`,
+    suggestKind: "paint",
+    card: { title: "The horse head", code: v => `.enamel { background: ${v}; }`, note: "CSS decides how things look. You restyled the enamel and kept the silver." },
   },
 ];
 // shared behaviour: every stop paints its part of a frozen frame
 const clamp01 = x => Math.min(1, Math.max(0, x));
-STOPS.forEach(S => Object.assign(S, {
+STOPS.forEach(S => Object.assign(S, S.suggestKind === "weather" ? {
+  check: v => v.toLowerCase() in WEATHER, normalize: v => v.toLowerCase(),
+  onEnter: () => showFrame(),
+  apply: v => setWeather(v),
+} : {
   check: isPaint, normalize: paintName,
   onEnter: () => showFrame(),
   apply: v => paintPart(v),
 }));
+
+/* autocomplete options for the code editor */
+const SUGGEST = {
+  paint: [
+    ...["gold", "fire", "water", "snow", "galaxy"].map(v => ({ v, k: "texture" })),
+    ...["crimson", "royalblue", "#1e5aa8", "seagreen", "darkorange", "orchid", "turquoise", "purple", "#7a2cff", "white", "black"].map(v => ({ v, k: "colour", sw: v })),
+  ],
+  weather: [
+    { v: "rain", k: "weather", icon: "☂" }, { v: "snow", k: "weather", icon: "❄" }, { v: "storm", k: "weather", icon: "⚡" },
+    { v: "fog", k: "weather", icon: "≋" }, { v: "sunset", k: "weather", icon: "◒" }, { v: "night", k: "weather", icon: "☾" },
+    { v: "clear", k: "weather", icon: "☀" },
+  ],
+};
+const TEX_SW = { gold: "linear-gradient(135deg,#5a370a,#ffe182,#b4781e)", fire: "linear-gradient(0deg,#3c0000,#ff7800,#ffe678)",
+  water: "linear-gradient(135deg,#051e46,#5ab4dc,#dcf5ff)", snow: "linear-gradient(135deg,#aab9cd,#fff)", galaxy: "radial-gradient(circle at 30% 30%,#c83ca0,#46146e 60%,#0a0528)" };
+const WX_SW = { rain: "#4a5a6e", snow: "#dfe6f0", storm: "#22262e", fog: "#b9bec4", sunset: "linear-gradient(180deg,#3c2869,#d7554b,#ffb45a)", night: "#0b1030", clear: "#6fa8d8" };
+let results = [];
 
 /* ================= state ================= */
 const $ = id => document.getElementById(id);
@@ -336,7 +418,7 @@ function stopAll() {
   $("continue").classList.remove("show");
   $("outro").classList.add("hide");
   document.querySelectorAll(".star").forEach(s => s.classList.remove("done", "on"));
-  next = 0; held = true;
+  next = 0; held = true; results = [];
   player.seekTo(0, true); player.pauseVideo();
   setMode("stopped");
 }
@@ -441,7 +523,7 @@ function enterStop(i) {
 }
 
 function resume() {
-  held = false;
+  held = false; closeSuggest();
   clearEffects();
   document.querySelectorAll(".star").forEach(s => s.classList.remove("on"));
   $("continue").classList.remove("show");
@@ -452,8 +534,29 @@ function resume() {
 }
 
 function finish() {
+  clearEffects();
+  $("cards").innerHTML = STOPS.map((S, i) => {
+    const R = results[i], when = fmt(S.at);
+    return `<div class="card"><img src="${R?.thumb || S.frame}" alt="${S.name} at ${when}"/>
+      <div class="body"><div class="meta"><span>${S.lang}</span><span>${when} · ${S.name}</span></div>
+      <h3>${S.card.title}</h3>
+      ${R ? `<code>${esc(S.card.code(R.value))}</code>` : `<code class="none">// left as the camera saw it</code>`}
+      <p>${S.card.note}</p></div></div>`;
+  }).join("");
   setMode("outro");
   $("outro").classList.remove("hide");
+}
+
+/* a small picture of the frame as it looks right now (paint + weather) */
+function snapshot() {
+  const box = $("frames"), imgs = box.querySelectorAll(".still.img"), top = imgs[imgs.length - 1];
+  if (!top) return null;
+  const c = document.createElement("canvas"); c.width = 690; c.height = 230;
+  const x = c.getContext("2d"), sw = top.width, sh = Math.round(top.width / 3), sy = Math.max(0, (top.height - sh) / 2);
+  x.drawImage(top, 0, sy, sw, sh, 0, 0, 690, 230);
+  const f = box.querySelector(".fxl");
+  if (f) { x.globalCompositeOperation = "screen"; x.drawImage(f, 0, sy, sw, sh, 0, 0, 690, 230); }
+  return c.toDataURL("image/jpeg", 0.85);
 }
 
 function clearEffects() {
@@ -478,19 +581,54 @@ function renderLesson(n) {
     return `<div class="ln">${esc(l) || " "}</div>`;
   }).join("");
   $("hint").innerHTML = S.hint; $("hint").classList.remove("open");
-  $("actions").innerHTML = `<span class="lbl">Try</span>` + S.chips.map(c => `<button class="chip">${c}</button>`).join("") + `<button class="run" id="runBtn">RUN ▶</button>`;
 
   const slot = $("slot");
   const fit = () => { slot.size = Math.max(S.placeholder.length, slot.value.length + 1); };
-  slot.addEventListener("input", () => { fit(); slot.classList.remove("bad"); });
-  slot.addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+  slot.addEventListener("input", () => { fit(); slot.classList.remove("bad"); openSuggest(); });
+  slot.addEventListener("click", () => openSuggest());
+  slot.addEventListener("blur", () => setTimeout(closeSuggest, 150));
+  slot.addEventListener("keydown", e => {
+    const box = $("suggest"), open = box.classList.contains("open"), opts = [...box.querySelectorAll(".opt")];
+    if (open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault(); sugSel = (sugSel + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length; markSel(); return;
+    }
+    if (open && (e.key === "Tab" || (e.key === "Enter" && sugSel >= 0))) { e.preventDefault(); pickSuggest(opts[Math.max(0, sugSel)].dataset.v); return; }
+    if (!open && (e.key === "ArrowDown" || (e.key === " " && e.ctrlKey))) { e.preventDefault(); openSuggest(); return; }
+    if (e.key === "Escape") { closeSuggest(); return; }
+    if (e.key === "Enter") { closeSuggest(); run(); }
+  });
+  slot.fitNow = fit;
   $("helpBtn").onclick = () => $("hint").classList.toggle("open");
-  $("runBtn").onclick = run;
-  $("actions").querySelectorAll(".chip").forEach(c => c.onclick = () => { slot.value = c.textContent; fit(); run(); });
+  $("runBtn").onclick = () => { closeSuggest(); run(); };
 
   type(S.intro);
   setTimeout(() => slot.focus({ preventScroll: true }), 1000);
 }
+
+/* ---- autocomplete dropdown ---- */
+let sugSel = -1;
+function openSuggest() {
+  const S = STOPS[current], slot = $("slot"), box = $("suggest"); if (!S || !slot) return;
+  const q = slot.value.trim().toLowerCase();
+  const list = SUGGEST[S.suggestKind].filter(o => !q || o.v.toLowerCase().includes(q));
+  if (!list.length || (list.length === 1 && list[0].v.toLowerCase() === q)) return closeSuggest();
+  const hl = v => { const i = v.toLowerCase().indexOf(q); return !q || i < 0 ? esc(v) : esc(v.slice(0, i)) + "<b>" + esc(v.slice(i, i + q.length)) + "</b>" + esc(v.slice(i + q.length)); };
+  box.innerHTML = list.map(o => {
+    const sw = o.k === "texture" ? TEX_SW[o.v] : o.k === "weather" ? WX_SW[o.v] : o.sw;
+    return `<div class="opt" data-v="${esc(o.v)}"><span class="sw" style="background:${sw}">${o.icon || ""}</span><span class="v">${hl(o.v)}</span><span class="k">${o.k}</span></div>`;
+  }).join("") + `<div class="foot">↑↓ choose · Enter run · Esc close</div>`;
+  box.querySelectorAll(".opt").forEach(el => el.onmousedown = e => { e.preventDefault(); pickSuggest(el.dataset.v); });
+  sugSel = q ? 0 : -1; markSel();
+  box.classList.add("open");
+  // place it under the input, or above it when there is no room below
+  const L = $("lesson").getBoundingClientRect(), r = slot.getBoundingClientRect();
+  box.style.left = (r.left - L.left) + "px";
+  if (innerHeight - r.bottom > box.offsetHeight + 12) { box.style.top = (r.bottom - L.top + 6) + "px"; box.style.bottom = "auto"; }
+  else { box.style.bottom = (L.bottom - r.top + 6) + "px"; box.style.top = "auto"; }
+}
+function markSel() { $("suggest").querySelectorAll(".opt").forEach((el, i) => { el.classList.toggle("sel", i === sugSel); if (i === sugSel) el.scrollIntoView({ block: "nearest" }); }); }
+function closeSuggest() { $("suggest").classList.remove("open"); sugSel = -1; }
+function pickSuggest(v) { const slot = $("slot"); slot.value = v; slot.fitNow?.(); closeSuggest(); run(); }
 
 function run() {
   const S = STOPS[current], slot = $("slot"), raw = slot.value.trim();
@@ -499,6 +637,9 @@ function run() {
   slot.classList.add("ok");
   S.apply(v);
   type(S.success(v));
+  const idx = current;
+  results[idx] = { value: v };
+  setTimeout(() => { if (results[idx]?.value === v && current === idx) results[idx].thumb = snapshot(); }, 2300);
   if (!solved) { solved = true; setTimeout(() => { if (mode === "paused") $("continue").classList.add("show"); }, 1200); }
 }
 
@@ -514,7 +655,7 @@ function type(text) {
 /* ================= frozen frame + part recolour =================
    Like dojacode: the frame is frozen, then code changes only one part of it.
    mask = part(colour test) x region(hand-traced polygon, softened) x not(exclude).  */
-const still = { stop: null, src: null, mask: null, w: 0, h: 0 };
+const still = { stop: null, src: null, mask: null, w: 0, h: 0, maskCanvas: null, cx: 0, cy: 0 };
 const frameCache = {};
 
 function polyAlpha(w, h, polys, blur) {
@@ -546,7 +687,17 @@ function loadFrame(S) {
         }
         mask[p] = m;
       }
-      frameCache[S.frame] = { stop: S, src: data, mask, w, h };
+      // soften the mask a touch so painted edges don't sparkle, and keep it as a canvas for glow effects
+      const mc = document.createElement("canvas"); mc.width = w; mc.height = h;
+      const mx = mc.getContext("2d"), md = mx.createImageData(w, h);
+      for (let p = 0; p < mask.length; p++) { const q = p * 4; md.data[q] = md.data[q + 1] = md.data[q + 2] = 255; md.data[q + 3] = mask[p] * 255; }
+      mx.putImageData(md, 0, 0);
+      const maskCanvas = document.createElement("canvas"); maskCanvas.width = w; maskCanvas.height = h;
+      const sx = maskCanvas.getContext("2d"); sx.filter = "blur(1.2px)"; sx.drawImage(mc, 0, 0);
+      const sd = sx.getImageData(0, 0, w, h).data;
+      let cx = 0, cy = 0, tot = 0;
+      for (let p = 0; p < mask.length; p++) { const m = sd[p * 4 + 3] / 255; mask[p] = m; if (m > .3) { cx += p % w; cy += (p / w) | 0; tot++; } }
+      frameCache[S.frame] = { stop: S, src: data, mask, w, h, maskCanvas, cx: tot ? cx / tot : w / 2, cy: tot ? cy / tot : h / 2 };
       Object.assign(still, frameCache[S.frame]);
       res();
     };
@@ -606,39 +757,245 @@ function textureData(name) {
   return (texCache[key] = out);
 }
 
-/* draw the frame (optionally with the land recoloured) and cross-fade it in */
-function drawFrame(color) {
-  const cv = document.createElement("canvas"); cv.className = "still"; cv.width = still.w; cv.height = still.h;
-  const ctx = cv.getContext("2d"), out = ctx.createImageData(still.w, still.h), o = out.data, src = still.src;
+/* the frame's pixels, with the part repainted in a colour or texture */
+function paintPixels(color) {
+  const out = new ImageData(still.w, still.h), o = out.data, src = still.src;
   o.set(src);
   if (color && color in TEXTURES) {
-    // texture: keep the rock's light & shadow (its lightness), take the texture's colour
+    // texture: keep the material's light & shadow (its lightness), take the texture's colour
     const tex = textureData(color), tt = still.stop.tone?.tex || [0.35, 1.5];
     for (let i = 0, p = 0; i < src.length; i += 4, p++) {
-      const w = still.mask[p]; if (!w) continue;
+      let w = still.mask[p]; if (!w) continue;
       const [, , l] = hsl(src[i], src[i + 1], src[i + 2]), shade = Math.min(1.5, tt[0] + l * tt[1]);
+      w *= 1 - 0.55 * clamp01((l - 0.62) / 0.28);                       // keep bright shine as shine
       for (let k = 0; k < 3; k++) o[i + k] = src[i + k] + (Math.min(255, tex[p * 3 + k] * shade) - src[i + k]) * w;
     }
   } else if (color) {
     const [tr, tg, tb] = cssRgb(color), [th, ts, tl] = hsl(tr, tg, tb), { base = 0, gain = 1 } = still.stop.tone || {};
     for (let i = 0, p = 0; i < src.length; i += 4, p++) {
-      const w = still.mask[p]; if (!w) continue;
+      let w = still.mask[p]; if (!w) continue;
       const [, sat, l] = hsl(src[i], src[i + 1], src[i + 2]);
       // keep the pixel's light & shadow, take the new colour's hue; lift/darken toward the new colour's tone
       const nl = Math.min(0.92, Math.max(0, base + l * gain + (tl - 0.45) * 0.4));
-      const [nr, ng, nb] = rgbOf(th, Math.min(ts, ts * (0.3 + sat * 0.9)), nl);
+      const [nr, ng, nb] = rgbOf(th, Math.min(ts, ts * (0.72 + sat * 0.5)), nl);   // dull materials (black leather) still take rich colour
+      w *= 1 - 0.6 * clamp01((l - 0.62) / 0.28);                         // specular highlights stay white
       o[i] = src[i] + (nr - src[i]) * w; o[i + 1] = src[i + 1] + (ng - src[i + 1]) * w; o[i + 2] = src[i + 2] + (nb - src[i + 2]) * w;
     }
   }
-  ctx.putImageData(out, 0, 0);
-  const box = $("frames"); box.appendChild(cv);
-  requestAnimationFrame(() => requestAnimationFrame(() => cv.classList.add("show")));
-  setTimeout(() => { while (box.children.length > 1) box.firstChild.remove(); }, 1100);   // drop the old frame after the fade
+  return out;
+}
+
+let animToken = 0;
+function fxLayer() {
+  const box = $("frames"); let f = box.querySelector(".fxl");
+  if (!f || f.width !== still.w || f.height !== still.h) {
+    f?.remove(); f = document.createElement("canvas"); f.className = "still show now fxl"; f.width = still.w; f.height = still.h; box.appendChild(f);
+  }
+  f.classList.add("show");
+  return f;
+}
+const glowOf = color => ({ gold: "255,205,110", fire: "255,130,40", water: "110,200,255", snow: "235,242,255", galaxy: "205,120,255" })[color]
+  || (() => { const [r, g, b] = cssRgb(color); const m = 255 / Math.max(60, r, g, b); return `${Math.min(255, r * m + 40) | 0},${Math.min(255, g * m + 40) | 0},${Math.min(255, b * m + 40) | 0}`; })();
+
+/* put new pixels on screen: a cross-fade, or (for paint) a wave of colour that spreads
+   out from the middle of the part with a glowing front, then a sheen of light across it */
+function present(img, how, color) {
+  const box = $("frames"), fx = fxLayer(), W = still.w, H = still.h;
+  const cv = document.createElement("canvas"); cv.className = "still img"; cv.width = W; cv.height = H;
+  box.insertBefore(cv, fx);
+  const token = ++animToken, fxx = fx.getContext("2d");
+  fxx.clearRect(0, 0, W, H);
+  const cleanup = () => { const all = [...box.querySelectorAll(".still.img")]; all.slice(0, all.indexOf(cv)).forEach(c => c.remove()); };
+  const hasOld = box.querySelectorAll(".still.img.show").length > 0;
+  if (how === "fade" || !hasOld) {
+    cv.getContext("2d").putImageData(img, 0, 0);
+    // fade in, driven from code (same clock as the weather animation)
+    cv.classList.add("now"); cv.style.opacity = 0;
+    const t0 = performance.now();
+    (function fade(now) {
+      if (!cv.isConnected) return;
+      const k = Math.min(1, (now - t0) / 900); cv.style.opacity = k * k * (3 - 2 * k);
+      if (k < 1) return requestAnimationFrame(fade);
+      cv.style.opacity = ""; cv.classList.add("show"); cv.classList.remove("now");
+      cleanup();
+      if (mode === "paused") $("fx").style.visibility = "hidden";      // video hidden under a fully shown frame (sound keeps playing)
+    })(t0);   // frame fully in: hide the video under it (sound keeps playing)
+    return token;
+  }
+  const ctx = cv.getContext("2d"); cv.classList.add("show", "now");
+  const pc = document.createElement("canvas"); pc.width = W; pc.height = H; pc.getContext("2d").putImageData(img, 0, 0);
+  const tmp = document.createElement("canvas"); tmp.width = W; tmp.height = H; const tx = tmp.getContext("2d");
+  const { cx, cy } = still, RMAX = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 120, EDGE = 200, glow = glowOf(color);
+  const masked = paint => { tx.globalCompositeOperation = "source-over"; tx.clearRect(0, 0, W, H); paint(tx);
+                            tx.globalCompositeOperation = "destination-in"; tx.drawImage(still.maskCanvas, 0, 0); tx.globalCompositeOperation = "source-over";
+                            fxx.drawImage(tmp, 0, 0); };
+  const t0 = performance.now(), D1 = 1150, D2 = 1000;
+  (function step(now) {
+    if (token !== animToken || !cv.isConnected) return;
+    const t = Math.min(1, (now - t0) / D1), e = 1 - Math.pow(1 - t, 3), rad = e * RMAX;
+    fxx.clearRect(0, 0, W, H);
+    if (t < 1) {
+      ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, W, H); ctx.drawImage(pc, 0, 0);
+      ctx.globalCompositeOperation = "destination-in";
+      const g = ctx.createRadialGradient(cx, cy, Math.max(0, rad - EDGE), cx, cy, Math.max(1, rad));
+      g.addColorStop(0, "#000"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = "source-over";
+      masked(x => {                                                     // glowing front of the wave, only on the part
+        const rg = x.createRadialGradient(cx, cy, Math.max(0, rad - 140), cx, cy, rad + 20);
+        rg.addColorStop(0, `rgba(${glow},0)`); rg.addColorStop(.72, `rgba(${glow},${0.95 * (1 - t * .5)})`); rg.addColorStop(1, `rgba(${glow},0)`);
+        x.fillStyle = rg; x.fillRect(0, 0, W, H);
+      });
+      return requestAnimationFrame(step);
+    }
+    if (!cv.done) { cv.done = true; ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, W, H); ctx.putImageData(img, 0, 0); cleanup(); }
+    const u = (now - t0 - D1) / D2;
+    if (u >= 1) { fxx.clearRect(0, 0, W, H); return; }
+    masked(x => {                                                       // a sheen of light sweeps across the new paint
+      const bx = -900 + u * (W + 1400), lg = x.createLinearGradient(bx, 0, bx + 520, H);
+      lg.addColorStop(0, "rgba(255,255,255,0)"); lg.addColorStop(.5, `rgba(255,250,235,${0.42 * Math.sin(u * Math.PI)})`); lg.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = lg; x.fillRect(0, 0, W, H);
+    });
+    requestAnimationFrame(step);
+  })(t0);
+  return token;
+}
+
+function drawFrame(color) { present(paintPixels(color), color ? "reveal" : "fade", color); }
+
+/* ================= weather (Nature stop) =================
+   land(): how the weather changes the light on the ground; sky(): what the sky becomes.
+   The sky mask decides which pixels are sky. fx() animates on top. */
+const mixN = (a, b, t) => a + (b - a) * t;
+const desat = (r, g, b, L, k) => [mixN(r, L * 255, k), mixN(g, L * 255, k), mixN(b, L * 255, k)];
+const WEATHER = {
+  clear:  { land: (r, g, b) => [r * 1.03, g * 1.01, b * .98], sky: (r, g, b) => [r, g, b] },
+  sunset: { land: (r, g, b, L) => { const s = .74 + .26 * L; return [(r * 1.12 + 14) * s, (g * .78 + 4) * s, b * .55 * s]; },
+            sky: (r, g, b, L, x, y) => { const t = clamp01(y / 112), c = t < .55 ? lerp3([58, 38, 104], [214, 84, 74], t / .55) : lerp3([214, 84, 74], [255, 182, 92], (t - .55) / .45), s = .82 + .35 * L; return [c[0] * s, c[1] * s, c[2] * s]; } },
+  night:  { land: (r, g, b, L) => { const v = L * 255 * .3; return [v * .6 + 4, v * .78 + 8, v * 1.15 + 18]; },
+            sky: (r, g, b, L, x, y) => lerp3([5, 8, 24], [24, 36, 74], clamp01(y / 112)) },
+  storm:  { land: (r, g, b, L) => { const [a, c, d] = desat(r, g, b, L, .62); return [a * .5, c * .54, d * .62]; },
+            sky: (r, g, b, L, x, y, n1, n2) => { const v = 24 + 62 * (n1 * .7 + n2 * .45); return [v * .92, v * .98, v * 1.12]; } },
+  rain:   { land: (r, g, b, L) => { const [a, c, d] = desat(r, g, b, L, .38); return [a * .74, c * .73, d * .76 + 6]; },
+            sky: (r, g, b, L, x, y, n1, n2) => { const v = 118 + 70 * (n1 * .6 + n2 * .5); return [v * .95, v * .98, v * 1.04]; } },
+  snow:   { land: (r, g, b, L, x, y, n1, n2) => { const [a, c, d] = desat(r, g, b, L, .5), s = clamp01((L * .95 + n2 * .3 + n1 * .12 - .5) / .22);
+              return lerp3([a * .9 + 14, c * .95 + 18, d * 1.05 + 26], [196 + 55 * L, 204 + 48 * L, 222 + 33 * L], .25 + s * .7); },
+            sky: (r, g, b, L) => { const v = 198 + 32 * L; return [v * .97, v * .99, v * 1.02]; } },
+  fog:    { land: (r, g, b, L, x, y, n1, n2, W, H) => lerp3([r * .95, g * .95, b * .97], [200, 203, 207], clamp01(.95 - (y / H) * .85 + (n1 - .5) * .4) * .88),
+            sky: () => [208, 210, 214] },
+};
+const wxNoise = {};
+function weatherPixels(name) {
+  const W = still.w, H = still.h, src = still.src, m = still.mask, out = new ImageData(W, H), o = out.data, wx = WEATHER[name];
+  const key = W + "x" + H, N = wxNoise[key] || (wxNoise[key] = { a: noise2(W, H, 150, 11), b: noise2(W, H, 38, 5) });
+  for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p++) {
+    const i = p * 4, r = src[i], g = src[i + 1], b = src[i + 2], L = (.299 * r + .587 * g + .114 * b) / 255;
+    let [lr, lg, lb] = wx.land(r, g, b, L, x, y, N.a[p], N.b[p], W, H);
+    const k = m[p];
+    if (k > 0) { const [sr, sg, sb] = wx.sky(r, g, b, L, x, y, N.a[p], N.b[p], W, H); lr += (sr - lr) * k; lg += (sg - lg) * k; lb += (sb - lb) * k; }
+    o[i] = lr; o[i + 1] = lg; o[i + 2] = lb; o[i + 3] = 255;
+  }
+  return out;
+}
+async function setWeather(name) {
+  await loadFrame(STOPS[current]);
+  const token = present(weatherPixels(name), "fade");
+  weatherFx(name, token);
+}
+let fogTex = null;
+function weatherFx(name, token) {
+  const f = fxLayer(), x = f.getContext("2d"), W = f.width, H = f.height, R = Math.random, P = [];
+  const drops = { rain: { n: 520, slant: .22, sp: [24, 34], len: [18, 34], a: .32 }, storm: { n: 950, slant: .42, sp: [34, 46], len: [26, 46], a: .42 } }[name];
+  if (drops) for (let i = 0; i < drops.n; i++) P.push({ x: R() * W * 1.4 - W * .2, y: R() * H, s: drops.sp[0] + R() * (drops.sp[1] - drops.sp[0]), l: drops.len[0] + R() * (drops.len[1] - drops.len[0]) });
+  if (name === "snow") for (let i = 0; i < 420; i++) P.push({ x: R() * W, y: R() * H, r: 1.2 + R() * 3.4, s: .6 + R() * 1.6, ph: R() * 6.28 });
+  if (name === "night") for (let i = 0, tries = 0; i < 230 && tries < 20000; tries++) {
+    const sx = R() * W, sy = R() * 115; if (still.mask[(sy | 0) * W + (sx | 0)] > .6) { P.push({ x: sx, y: sy, r: .5 + R() * 1.5, ph: R() * 6.28 }); i++; }
+  }
+  if (name === "sunset" || name === "clear") for (let i = 0; i < 70; i++) P.push({ x: R() * W, y: R() * H, r: 1 + R() * 2.5, s: .2 + R() * .5, ph: R() * 6.28 });
+  if (name === "fog" && !fogTex) {
+    const tw = 500, th = 170, n = noise2(tw, th, 40, 9), n2 = noise2(tw, th, 14, 4), c = document.createElement("canvas"); c.width = tw; c.height = th;
+    const cx = c.getContext("2d"), id = cx.createImageData(tw, th);
+    for (let p = 0; p < tw * th; p++) { const yy = (p / tw | 0) / th, a = clamp01((n[p] * .75 + n2[p] * .35 - .35) * 1.6) * Math.sin(yy * Math.PI);
+      id.data[p * 4] = 236; id.data[p * 4 + 1] = 239; id.data[p * 4 + 2] = 243; id.data[p * 4 + 3] = a * 255; }
+    cx.putImageData(id, 0, 0); fogTex = c;
+  }
+  let flash = 0, bolt = null, nextBolt = performance.now() + 900;
+  const makeBolt = () => {
+    const pts = [[700 + R() * 1150, 0]], end = 120 + R() * 170;
+    while (pts[pts.length - 1][1] < end) { const [px, py] = pts[pts.length - 1]; pts.push([px + (R() - .5) * 50, py + 10 + R() * 16]); }
+    const br = pts.slice(3, 6).map(([bx, by]) => { const q = [[bx, by]]; for (let k = 0; k < 6; k++) q.push([q[k][0] + (R() - .3) * 30, q[k][1] + 8 + R() * 12]); return q; });
+    return { pts, br, life: 1 };
+  };
+  const line = (pts, w, col) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke(); };
+  (function loop(now) {
+    if (token !== animToken || !f.isConnected || mode !== "paused") { if (token === animToken) x.clearRect(0, 0, W, H); return; }
+    x.clearRect(0, 0, W, H);
+    if (drops) {
+      x.strokeStyle = `rgba(210,222,240,${drops.a})`; x.lineWidth = 1.4; x.beginPath();
+      for (const p of P) {
+        x.moveTo(p.x, p.y); x.lineTo(p.x + drops.slant * p.l, p.y - p.l);
+        p.y += p.s; p.x -= drops.slant * p.s;
+        if (p.y > H + 40) { p.y = -R() * 60; p.x = R() * W * 1.4 - W * .2; }
+      }
+      x.stroke();
+    }
+    if (name === "storm") {
+      if (now > nextBolt) { flash = 1; bolt = makeBolt(); nextBolt = now + 1700 + R() * 3300; setTimeout(() => { if (bolt) flash = .75; }, 140); }
+      if (flash > .02) { x.fillStyle = `rgba(200,215,255,${flash * .42})`; x.fillRect(0, 0, W, H); flash *= .86; }
+      if (bolt && bolt.life > 0) {
+        x.lineCap = "round"; x.shadowColor = "rgba(170,200,255,.9)"; x.shadowBlur = 28;
+        line(bolt.pts, 4, `rgba(220,232,255,${bolt.life})`); bolt.br.forEach(b => line(b, 2, `rgba(220,232,255,${bolt.life * .8})`));
+        x.shadowBlur = 0; line(bolt.pts, 1.6, `rgba(255,255,255,${bolt.life})`);
+        bolt.life -= .045;
+      }
+    }
+    if (name === "snow") {
+      x.fillStyle = "rgba(255,255,255,.88)";
+      for (const p of P) {
+        x.beginPath(); x.arc(p.x, p.y, p.r, 0, Math.PI * 2); x.fill();
+        p.y += p.s; p.x += Math.sin(now / 900 + p.ph) * .7;
+        if (p.y > H + 6) { p.y = -6; p.x = R() * W; }
+      }
+    }
+    if (name === "fog") {
+      const off = (now / 60) % W;
+      x.globalAlpha = .55; x.drawImage(fogTex, -off, H * .15, W, H * .85); x.drawImage(fogTex, W - off, H * .15, W, H * .85);
+      const off2 = (now / 35) % W;
+      x.globalAlpha = .35; x.drawImage(fogTex, off2 - W, -H * .1, W, H); x.drawImage(fogTex, off2, -H * .1, W, H);
+      x.globalAlpha = 1;
+    }
+    if (name === "night") {
+      for (const p of P) { x.fillStyle = `rgba(255,252,235,${.35 + .65 * Math.abs(Math.sin(now / 700 + p.ph))})`; x.beginPath(); x.arc(p.x, p.y, p.r, 0, Math.PI * 2); x.fill(); }
+      const g = x.createRadialGradient(1640, 44, 0, 1640, 44, 120); g.addColorStop(0, "rgba(220,230,255,.55)"); g.addColorStop(1, "rgba(220,230,255,0)");
+      x.fillStyle = g; x.fillRect(1500, 0, 280, 170);
+      x.fillStyle = "#f4f1e4"; x.beginPath(); x.arc(1640, 44, 15, 0, Math.PI * 2); x.fill();
+    }
+    if (name === "sunset" || name === "clear") {
+      const [sx, sy, rr, col] = name === "sunset" ? [1180, 78, 330, "255,140,60"] : [1880, -30, 460, "255,236,190"];
+      const pulse = 1 + Math.sin(now / 1200) * .04, g = x.createRadialGradient(sx, sy, 0, sx, sy, rr * pulse);
+      g.addColorStop(0, `rgba(${col},.75)`); g.addColorStop(.25, `rgba(${col},.28)`); g.addColorStop(1, `rgba(${col},0)`);
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.save(); x.translate(sx, sy);                                        // slow-turning rays
+      for (let k = 0; k < 9; k++) {
+        x.rotate(Math.PI * 2 / 9 + Math.sin(now / 6000) * .002);
+        const lg = x.createLinearGradient(0, 0, 900, 0); lg.addColorStop(0, `rgba(${col},.13)`); lg.addColorStop(1, `rgba(${col},0)`);
+        x.fillStyle = lg; x.beginPath(); x.moveTo(0, 0); x.lineTo(900, -40); x.lineTo(900, 40); x.fill();
+      }
+      x.restore();
+      if (name === "sunset") { x.fillStyle = "rgba(255,226,170,.95)"; x.beginPath(); x.arc(sx, sy, 24, 0, Math.PI * 2); x.fill(); }
+      x.fillStyle = `rgba(${col},.6)`;
+      for (const p of P) { x.globalAlpha = .3 + .5 * Math.abs(Math.sin(now / 900 + p.ph)); x.beginPath(); x.arc(p.x, p.y, p.r, 0, Math.PI * 2); x.fill();
+        p.x += Math.sin(now / 2000 + p.ph) * .4; p.y -= p.s; if (p.y < -5) { p.y = H + 5; p.x = R() * W; } }
+      x.globalAlpha = 1;
+    }
+    requestAnimationFrame(loop);
+  })(performance.now());
 }
 
 async function showFrame() { await loadFrame(STOPS[current]); if (mode === "paused") drawFrame(null); }
 async function paintPart(color) { await loadFrame(STOPS[current]); drawFrame(color); }
 function hideFrame() {
+  animToken++;                                   // stops any paint or weather animation
+  $("fx").style.visibility = "";                 // video back under the fading frame
   const box = $("frames");
   [...box.children].forEach(c => c.classList.remove("show"));
   setTimeout(() => { if (mode !== "paused") box.innerHTML = ""; }, 1000);
@@ -664,7 +1021,7 @@ function hideFrame() {
 $("start").onclick = () => {
   if (!ready) return;
   $("intro").classList.add("hide");
-  next = 0; player.setVolume(muted ? 0 : 100); player.seekTo(0, true); player.playVideo();
+  next = 0; results = []; player.setVolume(muted ? 0 : 100); player.seekTo(0, true); player.playVideo();
   setMode("playing");
 };
 $("continue").onclick = resume;
@@ -681,7 +1038,7 @@ $("again").onclick = () => {
   held = false;
   $("outro").classList.add("hide");
   document.querySelectorAll(".star").forEach(s => s.classList.remove("done", "on"));
-  clearEffects(); next = 0; player.seekTo(0, true); player.playVideo(); setMode("playing");
+  clearEffects(); next = 0; results = []; player.seekTo(0, true); player.playVideo(); setMode("playing");
 };
 $("mute").onclick = e => {
   muted = !muted; e.target.textContent = "Sound: " + (muted ? "off" : "on");
