@@ -41,6 +41,7 @@
     animation: grain 1s steps(4) infinite;
   }
   @keyframes grain { 0%{transform:translate(0,0)} 25%{transform:translate(-3%,2%)} 50%{transform:translate(2%,-3%)} 75%{transform:translate(-2%,-2%)} }
+  #energy { position: fixed; inset: 0; pointer-events: none; z-index: 60; mix-blend-mode: screen; }
   #dust { position: fixed; inset: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity 1s; }
   body.paused #dust { opacity: 1; }
 
@@ -687,6 +688,103 @@ $("mute").onclick = e => {
   player.setVolume(muted ? 0 : mode === "paused" ? 18 : 100);
 };
 addEventListener("keydown", e => { if (e.key === "Enter" && $("continue").classList.contains("show") && document.activeElement !== $("slot")) resume(); });
+</script>
+<canvas id="energy"></canvas>
+<script>
+/* Mouse energy: a glowing core follows the cursor, leaving a ribbon of light and
+   sparks that drift up like embers. Faster movement = more energy. */
+(() => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.getElementById("energy"), g = cv.getContext("2d");
+  let W, H, dpr;
+  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  size(); addEventListener("resize", size);
+
+  const m = { x: W / 2, y: H / 2, px: W / 2, py: H / 2, on: false };   // pointer
+  const c = { x: W / 2, y: H / 2 };                                       // core eases after it
+  const trail = [], sparks = [];
+  let charge = 0, burst = 0;
+
+  addEventListener("pointermove", e => { m.x = e.clientX; m.y = e.clientY; m.on = true; }, { passive: true });
+  addEventListener("pointerdown", e => {           // click = shockwave of sparks
+    burst = 1;
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 5;
+      sparks.push({ x: e.clientX, y: e.clientY, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, size: 1 + Math.random() * 2.2, hue: Math.random() < .25 ? 185 : 40 });
+    }
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => m.on = false);
+
+  const glow = (x, y, r, col, a) => {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `hsla(${col},${a})`); gr.addColorStop(1, `hsla(${col},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  };
+
+  let t = 0;
+  (function loop() {
+    t += 1;
+    g.clearRect(0, 0, W, H);
+    g.globalCompositeOperation = "lighter";
+
+    // core follows with a little lag, speed charges the energy
+    c.x += (m.x - c.x) * 0.28; c.y += (m.y - c.y) * 0.28;
+    const sp = Math.hypot(m.x - m.px, m.y - m.py); m.px = m.x; m.py = m.y;
+    charge += (Math.min(1, sp / 40) - charge) * 0.12;
+    burst *= 0.9;
+
+    if (m.on) {
+      trail.push({ x: c.x, y: c.y, life: 1 });
+      // embers thrown off the core, more when moving fast
+      const n = Math.random() < 0.35 + charge ? 1 + Math.floor(charge * 3) : 0;
+      for (let i = 0; i < n; i++) {
+        sparks.push({ x: c.x + (Math.random() - .5) * 8, y: c.y + (Math.random() - .5) * 8,
+          vx: (Math.random() - .5) * (1 + charge * 3), vy: -0.4 - Math.random() * (1 + charge * 2),
+          life: 1, size: 0.8 + Math.random() * 1.8, hue: Math.random() < .2 ? 185 : 40 });
+      }
+    }
+    while (trail.length > 26) trail.shift();
+
+    // ribbon of light
+    for (let i = 1; i < trail.length; i++) {
+      const a = trail[i - 1], b = trail[i], k = i / trail.length;
+      g.strokeStyle = `hsla(42,95%,${55 + k * 20}%,${k * 0.55})`;
+      g.lineWidth = 1 + k * (3 + charge * 6);
+      g.lineCap = "round";
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    }
+    trail.forEach(p => p.life -= 0.06);
+    while (trail.length && trail[0].life <= 0) trail.shift();
+
+    // sparks / embers
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.x += p.vx + Math.sin((p.y + t) * 0.05) * 0.3; p.y += p.vy;
+      p.vx *= 0.96; p.vy = p.vy * 0.97 - 0.03;   // drift upward like heat
+      p.life -= 0.018;
+      if (p.life <= 0) { sparks.splice(i, 1); continue; }
+      glow(p.x, p.y, p.size * 5, `${p.hue},95%,62%`, p.life * 0.5);
+      g.fillStyle = `hsla(${p.hue},100%,85%,${p.life})`;
+      g.beginPath(); g.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2); g.fill();
+    }
+    if (sparks.length > 400) sparks.splice(0, sparks.length - 400);
+
+    // the core: pulsing orb with a teal edge
+    if (m.on) {
+      const pulse = 1 + Math.sin(t * 0.12) * 0.12 + charge * 0.8 + burst * 1.5;
+      glow(c.x, c.y, 46 * pulse, "190,90%,55%", 0.10 + charge * 0.12);
+      glow(c.x, c.y, 26 * pulse, "40,100%,60%", 0.35 + charge * 0.3);
+      glow(c.x, c.y, 7 * pulse, "45,100%,92%", 0.95);
+      if (burst > 0.05) {                       // click ring
+        g.strokeStyle = `hsla(42,100%,70%,${burst})`; g.lineWidth = 2;
+        g.beginPath(); g.arc(m.x, m.y, (1 - burst) * 90, 0, Math.PI * 2); g.stroke();
+      }
+    }
+    g.globalCompositeOperation = "source-over";
+    requestAnimationFrame(loop);
+  })();
+})();
 </script>
 </body>
 </html>
