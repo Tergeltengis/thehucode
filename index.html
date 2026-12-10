@@ -791,19 +791,26 @@ void main() {
   vec3 s = lin(texture(uSrc, vUv).rgb);
   float m = texture(uMask, vUv).r;
   if (m <= 0.002) { o = vec4(srgb(s), 1.); return; }
-  float L = dot(s, vec3(.2126, .7152, .0722));
+  const vec3 W = vec3(.2126, .7152, .0722);
+  float L = dot(s, W);
   vec3 T = uUseTex > .5 ? lin(texture(uTex, vUv).rgb) : uColor;
-  float r = L / uRef;                                  // 1.0 = average cloth tone
-  float edge = 1. - smoothstep(.8, .99, m);           // soft rim of the cutout
-  m *= 1. - edge * smoothstep(2., 5., r);              // rim pixels that are mostly sky: don't paint a halo onto the sky
-  m *= 1. - smoothstep(6., 14., r);                    // bright non-cloth bits inside (strings, beads) stay real
-  float shade = min(pow(r, 1.15), 2.4);                // folds and grain stay readable, highlights capped
-  vec3 dyed = T * shade * .56;                         // a deep, rich dye rather than a flat sticker
-  float spec = smoothstep(1.8, 6., r) * max(0., L - uRef * 1.8);   // real shine on the leather
-  float tmax = max(max(T.r, T.g), max(T.b, 1e-3));
-  dyed += spec * mix(vec3(1.), T / tmax, .45) * 1.6;
-  dyed = max(dyed, s * .35);                           // never darker than a hint of the original (black stays leather)
-  o = vec4(srgb(mix(s, dyed, m)), 1.);
+  float r = L / uRef;                                   // 1.0 = the leather's average tone
+  float edge = 1. - smoothstep(.8, .99, m);            // soft rim of the cutout
+  m *= 1. - edge * smoothstep(2., 5., r);               // rim pixels that are mostly sky: no halo
+  // Dyed leather, not paint: it stays low-key like the shot (backlit, moody), so even
+  // white only reaches the skin's brightness; the colour is a dye, so it's held back.
+  float Lt = max(dot(T, W), 1e-4);
+  float M = uRef * 1.3 + (.10 - uRef * 1.3) * pow(Lt, .8);
+  vec3 chroma = min(mix(vec3(1.), T / Lt, .68), vec3(4.));
+  vec3 base = M * min(pow(r, 1.25), 4.) * chroma;      // folds and grain, with a little extra depth
+  // leather sheen stays mostly neutral, like real finished leather
+  vec3 sheen = min(L * (M / uRef), M * 6.) * .6 * mix(vec3(1.), chroma, .3) + base * .4;
+  vec3 d = mix(base, sheen, smoothstep(1.6, 5., r));
+  // grade it into the film: shadows lose saturation, slight cool cast like the rest of the shot
+  float Ld = dot(d, W);
+  d = vec3(Ld) + (d - vec3(Ld)) * (.45 + .55 * smoothstep(0., M * .9, Ld));
+  d *= vec3(.94, 1., 1.04);
+  o = vec4(srgb(mix(s, d, m)), 1.);
 }`;
 let dyeGL = null;
 function glDye(color) {
@@ -932,11 +939,12 @@ function present(img, how, color) {
   const ctx = cv.getContext("2d"); cv.classList.add("show", "now");
   const pc = document.createElement("canvas"); pc.width = W; pc.height = H; pc.getContext("2d").putImageData(img, 0, 0);
   const tmp = document.createElement("canvas"); tmp.width = W; tmp.height = H; const tx = tmp.getContext("2d");
-  const { cx, cy } = still, RMAX = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 120, EDGE = 200, glow = glowOf(color);
+  const calm = !!still.stop?.dye;                                      // dye: a quiet, wide dissolve, no neon glow or sheen
+  const { cx, cy } = still, RMAX = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + (calm ? 520 : 120), EDGE = calm ? 520 : 200, glow = glowOf(color);
   const masked = paint => { tx.globalCompositeOperation = "source-over"; tx.clearRect(0, 0, W, H); paint(tx);
                             tx.globalCompositeOperation = "destination-in"; tx.drawImage(still.maskCanvas, 0, 0); tx.globalCompositeOperation = "source-over";
                             fxx.drawImage(tmp, 0, 0); };
-  const t0 = performance.now(), D1 = 1150, D2 = 1000;
+  const t0 = performance.now(), D1 = calm ? 1400 : 1150, D2 = calm ? 0 : 1000;
   setTimeout(() => {                                                     // safety net: the paint always lands, even if the animation stops
     if (!cv.done && cv.isConnected) { cv.done = true; ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, W, H); ctx.putImageData(img, 0, 0); fxx.clearRect(0, 0, W, H); cleanup(); }
   }, D1 + 400);
@@ -950,7 +958,7 @@ function present(img, how, color) {
       const g = ctx.createRadialGradient(cx, cy, Math.max(0, rad - EDGE), cx, cy, Math.max(1, rad));
       g.addColorStop(0, "#000"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = "source-over";
-      masked(x => {                                                     // glowing front of the wave, only on the part
+      if (!calm) masked(x => {                                          // glowing front of the wave, only on the part
         const rg = x.createRadialGradient(cx, cy, Math.max(0, rad - 140), cx, cy, Math.max(1, rad + 20));
         rg.addColorStop(0, `rgba(${glow},0)`); rg.addColorStop(.72, `rgba(${glow},${0.95 * (1 - t * .5)})`); rg.addColorStop(1, `rgba(${glow},0)`);
         x.fillStyle = rg; x.fillRect(0, 0, W, H);
@@ -958,7 +966,7 @@ function present(img, how, color) {
       return requestAnimationFrame(step);
     }
     if (!cv.done) { cv.done = true; ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, W, H); ctx.putImageData(img, 0, 0); cleanup(); }
-    const u = clamp01((now - t0 - D1) / D2);
+    const u = D2 ? clamp01((now - t0 - D1) / D2) : 1;
     if (u >= 1) { fxx.clearRect(0, 0, W, H); return; }
     masked(x => {                                                       // a sheen of light sweeps across the new paint
       const bx = -900 + u * (W + 1400), lg = x.createLinearGradient(bx, 0, bx + 520, H);
