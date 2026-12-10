@@ -139,7 +139,23 @@
 
   /* ---------- lesson panel ---------- */
   .lesson { position: fixed; left: 0; bottom: 78px; z-index: 12; width: min(640px, 100%); opacity: 0; transform: translateY(24px); transition: all .6s ease; pointer-events: none; }
-  body.paused .lesson { opacity: 1; transform: none; pointer-events: auto; transition-delay: .4s; }
+  body.paused .lesson { opacity: 1; transform: none; pointer-events: auto; transition-delay: 1.75s; }   /* after the stop's title card */
+  /* ---- stop transitions: shutter flash, letterbox, title card, light sweep ---- */
+  #stx { position: fixed; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; }
+  #stx .bar { position: absolute; left: 0; right: 0; height: 8.5vh; background: #000; transform: scaleY(0); }
+  #stx .bar.top { top: 0; transform-origin: top; } #stx .bar.bot { bottom: 0; transform-origin: bottom; }
+  #stx .flash { position: absolute; inset: 0; opacity: 0; mix-blend-mode: screen;
+                background: radial-gradient(ellipse at 50% 45%, rgba(255,240,205,.95), rgba(232,181,74,.35) 45%, rgba(0,0,0,0) 78%); }
+  #stx .sweep { position: absolute; top: -20%; bottom: -20%; left: -45vw; width: 34vw; opacity: 0; mix-blend-mode: screen;
+                background: linear-gradient(100deg, rgba(255,226,160,0) 10%, rgba(255,226,160,.32) 50%, rgba(255,226,160,0) 90%); }
+  #stx .stc { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); text-align: center; opacity: 0; white-space: nowrap; }
+  #stx .ico svg { width: 52px; height: 52px; color: var(--gold); filter: drop-shadow(0 0 12px rgba(232,181,74,.45)); }
+  #stx .kick { margin-top: 14px; font-size: 12px; letter-spacing: .5em; text-transform: uppercase; color: var(--gold); text-shadow: 0 2px 12px rgba(0,0,0,.9); }
+  #stx .ttl { font-family: var(--display); font-weight: 700; font-size: clamp(46px, 7.5vw, 108px); line-height: 1; letter-spacing: .12em; text-transform: uppercase;
+              margin-top: 10px; text-shadow: 0 6px 40px rgba(0,0,0,.85); }
+  #stx .rule { height: 1px; width: min(360px, 60vw); margin: 18px auto 12px; transform: scaleX(0);
+               background: linear-gradient(90deg, rgba(232,181,74,0), var(--gold), rgba(232,181,74,0)); }
+  #stx .tc { font-size: 12px; letter-spacing: .35em; text-transform: uppercase; opacity: .75; text-shadow: 0 2px 12px rgba(0,0,0,.9); }
   .dialog { padding: 0 30px 18px; font-size: 17px; line-height: 1.85; min-height: 86px; text-shadow: 0 2px 10px rgba(0,0,0,.9); }
   .dialog .caret { display: inline-block; width: 9px; height: 1em; background: var(--gold); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
@@ -193,6 +209,10 @@
   <div id="shade"></div>
 </div>
 <div class="vignette"></div>
+<div id="stx" aria-hidden="true">
+  <div class="bar top"></div><div class="bar bot"></div><div class="flash"></div><div class="sweep"></div>
+  <div class="stc"><div class="ico"></div><div class="kick"></div><div class="ttl"></div><div class="rule"></div><div class="tc"></div></div>
+</div>
 <div id="grain"></div>
 <canvas id="dust"></canvas>
 
@@ -528,6 +548,38 @@ setInterval(() => {
   }
 }, 80);
 
+/* ---- stop transitions (Web Animations API: runs on the compositor, same in every browser) ---- */
+let stxOn = false;
+const calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function stopIntro(i) {
+  const S = STOPS[i], st = $("stx"), c = st.querySelector(".stc"), ease = "cubic-bezier(.2,.7,.2,1)";
+  stxOn = true;
+  c.querySelector(".ico").innerHTML = iconSvg(S.name);
+  c.querySelector(".kick").textContent = `Stop ${String(i + 1).padStart(2, "0")} / ${String(STOPS.length).padStart(2, "0")} · ${S.lang}`;
+  c.querySelector(".ttl").textContent = S.card.title;
+  c.querySelector(".tc").textContent = `${fmt(S.at)} · the frame is yours`;
+  if (!calmMotion) st.querySelector(".flash").animate([{ opacity: 0 }, { opacity: .6, offset: .12 }, { opacity: 0 }], { duration: 750, easing: "ease-out" });   // shutter: the moment freezes
+  st.querySelectorAll(".bar").forEach(b => b.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], { duration: 800, easing: ease, fill: "forwards" }));
+  if (!calmMotion) $("stage").animate([{ transform: "scale(1)" }, { transform: "scale(1.035)" }], { duration: 2800, easing: ease, fill: "forwards" });  // slow push-in
+  c.animate([{ opacity: 0, transform: "translate(-50%,-42%)" }, { opacity: 1, transform: "translate(-50%,-50%)", offset: .22 },
+             { opacity: 1, transform: "translate(-50%,-50%)", offset: .72 }, { opacity: 0, transform: "translate(-50%,-60%)" }], { duration: 2200, easing: "ease-in-out" });
+  c.querySelectorAll(".ico path, .ico circle").forEach(p => {                                  // the icon draws itself
+    p.setAttribute("pathLength", "1"); p.style.strokeDasharray = "1";
+    p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 900, delay: 80, easing: ease, fill: "both" });
+  });
+  c.querySelector(".ttl").animate([{ letterSpacing: ".5em", filter: "blur(10px)", opacity: 0 }, { letterSpacing: ".12em", filter: "blur(0px)", opacity: 1 }],
+                                  { duration: 950, delay: 140, easing: ease, fill: "both" });
+  c.querySelector(".rule").animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 850, delay: 320, easing: ease, fill: "both" });
+}
+function stopOutro() {
+  if (!stxOn) return; stxOn = false;
+  const st = $("stx"), ease = "cubic-bezier(.5,0,.2,1)";
+  st.querySelectorAll(".bar").forEach(b => b.animate([{ transform: "scaleY(1)" }, { transform: "scaleY(0)" }], { duration: 750, easing: ease, fill: "forwards" }));
+  $("stage").animate([{ transform: "scale(1.035)" }, { transform: "scale(1)" }], { duration: 950, easing: ease, fill: "forwards" });
+  st.querySelector(".sweep").animate([{ transform: "translateX(0) skewX(-18deg)", opacity: 0 }, { opacity: 1, offset: .3 },
+                                      { transform: "translateX(190vw) skewX(-18deg)", opacity: 0 }], { duration: 950, easing: "ease-in-out" });   // light sweeps, the film rolls on
+}
+
 function enterStop(i) {
   current = i; next = i + 1; solved = false;
   setMode("paused");
@@ -536,6 +588,7 @@ function enterStop(i) {
   document.querySelectorAll(".star")[i]?.classList.add("done");
   $("continue").classList.remove("show");
   STOPS[i].onEnter?.();
+  stopIntro(i);
   renderLesson(i);
 }
 
@@ -545,7 +598,7 @@ function resume() {
   document.querySelectorAll(".star").forEach(s => s.classList.remove("on"));
   $("continue").classList.remove("show");
   player.setVolume(muted ? 0 : 100);
-  player.seekTo(STOPS[current].at + STOPS[current].hold, true);
+  player.seekTo(STOPS[current].at, true);          // roll on from the exact frozen moment: the still dissolves into the matching live frame
   player.playVideo();
   setMode("playing");
 }
@@ -577,6 +630,7 @@ function snapshot() {
 }
 
 function clearEffects() {
+  stopOutro();
   $("fx").style.filter = "";
   $("dye").style.opacity = 0;
   hideFrame();
@@ -618,8 +672,9 @@ function renderLesson(n) {
   $("helpBtn").onclick = () => $("hint").classList.toggle("open");
   $("runBtn").onclick = () => { closeSuggest(); run(); };
 
-  type(S.intro);
-  setTimeout(() => slot.focus({ preventScroll: true }), 1000);
+  $("dialog").innerHTML = "";
+  setTimeout(() => { if (current === n && mode === "paused") type(S.intro); }, 1850);       // after the title card
+  setTimeout(() => { if (current === n && mode === "paused") slot.focus({ preventScroll: true }); }, 2300);
 }
 
 /* ---- autocomplete dropdown ---- */
