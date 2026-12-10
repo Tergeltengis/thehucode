@@ -1,5 +1,5 @@
 """Builds assets/jacket-deel-mask.png: a precise cutout of the deel in the 1:52 frame.
-GrabCut against the sky, then hand-traced keep-outs (face, hands, bow, fiddle, knee armour)
+GrabCut against the sky, then hand-traced keep-outs (face, hands, bow, fiddle)
 and colour keys (skin, bright strings/ornaments), edge-refined with a guided filter.
   pip install pillow numpy opencv-contrib-python-headless && python3 tools/make-deel-mask.py
 """
@@ -31,9 +31,7 @@ def line(p,q,w):
 def add(m): 
     global cut; cut=np.maximum(cut,m)
 add(poly([(955,60),(1085,60),(1085,180),(1075,215),(1060,238),(1040,251),(1010,254),(994,246),(981,226),(969,200),(958,178)])/255.)  # face, beard, neck
-add(poly([(946,460),(1150,486),(1150,666),(902,666),(920,620),(938,510)])/255.)    # fiddle body
-add(poly([(770,575),(905,575),(905,666),(770,666)])/255.)      # left knee armour
-add(poly([(1100,560),(1250,560),(1250,666),(1100,666)])/255.)  # right knee armour
+add(poly([(990,478),(1150,488),(1142,518),(1122,562),(1102,600),(1087,640),(1080,666),(902,666),(921,613),(931,535)])/255.)    # fiddle body
 bow=np.zeros((H,W),np.uint8); cv2.polylines(bow,[P([(545,250),(640,296),(700,324),(800,377),(900,432),(1000,478),(1085,514)])],False,255,17,cv2.LINE_AA); add(bow/255.)                              # bow stick + hair
 add(line((1298,150),(985,650),30))                              # fiddle neck with medallions
 add(line((1170,500),(1105,640),14))                             # bridge / string holder

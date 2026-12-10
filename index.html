@@ -303,11 +303,11 @@ const STOPS = [
       "</warrior>",
     ],
     placeholder: "______",
-    chips: ["crimson", "#1e5aa8", "gold", "fire", "galaxy"],
-    hint: "HTML elements carry <b>attributes</b> like <b>color=\"…\"</b>. This one is on the <b>&lt;deel&gt;</b> only, so nothing else in the frame changes. " + PAINT_HINT,
-    fail: "No tailor has that dye. Try crimson, #1e5aa8, or a texture like gold or fire.",
+    chips: ["oxblood", "cognac", "suede", "#1e3a68", "embossed"],
+    hint: "HTML elements carry <b>attributes</b> like <b>color=\"…\"</b>. This one is on the <b>&lt;deel&gt;</b> only, so nothing else in the frame changes. Any colour (<b>crimson</b>, <b>#1e3a68</b>) or a leather finish: <b>oxblood</b>, <b>cognac</b>, <b>suede</b>, <b>lacquer</b>, <b>distressed</b>, <b>embossed</b>.",
+    fail: "No tailor has that dye. Try a colour like crimson or #1e3a68, or a finish: oxblood, cognac, suede, lacquer, distressed, embossed.",
     success: v => `Deel dyed ${v}. Every stitch is a story. Try another, or ride on.`,
-    suggestKind: "paint",
+    suggestKind: "leather",
     card: { title: "The deel", code: v => `<deel color="${v}">`, note: "HTML says what things are. You named the deel and gave it a colour." },
   },
   {
@@ -370,6 +370,11 @@ STOPS.forEach(S => Object.assign(S, S.suggestKind === "weather" ? {
   check: v => v.toLowerCase() in WEATHER, normalize: v => v.toLowerCase(),
   onEnter: () => showFrame(),
   apply: v => setWeather(v),
+} : S.suggestKind === "leather" ? {
+  check: v => v.toLowerCase() in FINISHES || CSS.supports("color", v),
+  normalize: v => (v.toLowerCase() in FINISHES ? v.toLowerCase() : v),
+  onEnter: () => showFrame(),
+  apply: v => paintPart(v),
 } : {
   check: isPaint, normalize: paintName,
   onEnter: () => showFrame(),
@@ -382,6 +387,10 @@ const SUGGEST = {
     ...["gold", "fire", "water", "snow", "galaxy"].map(v => ({ v, k: "texture" })),
     ...["crimson", "royalblue", "#1e5aa8", "seagreen", "darkorange", "orchid", "turquoise", "purple", "#7a2cff", "white", "black"].map(v => ({ v, k: "colour", sw: v })),
   ],
+  leather: [
+    ...["oxblood", "cognac", "suede", "lacquer", "distressed", "embossed"].map(v => ({ v, k: "finish" })),
+    ...["crimson", "#1e3a68", "darkolivegreen", "saddlebrown", "#6b2d5c", "slategray", "ivory", "black"].map(v => ({ v, k: "colour", sw: v })),
+  ],
   weather: [
     { v: "rain", k: "weather", icon: "☂" }, { v: "snow", k: "weather", icon: "❄" }, { v: "storm", k: "weather", icon: "⚡" },
     { v: "fog", k: "weather", icon: "≋" }, { v: "sunset", k: "weather", icon: "◒" }, { v: "night", k: "weather", icon: "☾" },
@@ -390,6 +399,10 @@ const SUGGEST = {
 };
 const TEX_SW = { gold: "linear-gradient(135deg,#5a370a,#ffe182,#b4781e)", fire: "linear-gradient(0deg,#3c0000,#ff7800,#ffe678)",
   water: "linear-gradient(135deg,#051e46,#5ab4dc,#dcf5ff)", snow: "linear-gradient(135deg,#aab9cd,#fff)", galaxy: "radial-gradient(circle at 30% 30%,#c83ca0,#46146e 60%,#0a0528)" };
+const FIN_SW = {
+  oxblood: "linear-gradient(135deg,#2a060c,#6e1524 55%,#b0606c 62%,#3c0a12)", cognac: "linear-gradient(135deg,#4a1e08,#a5521f 55%,#d89a62 62%,#5a2a0e)",
+  suede: "radial-gradient(circle at 35% 35%,#9c7c5a,#6a4e34)", lacquer: "linear-gradient(135deg,#04140e,#0e4a36 50%,#cfe8dc 55%,#0a2a1e 62%)",
+  distressed: "linear-gradient(135deg,#3a2818,#7a644c 40%,#4e3a28 70%,#8a7860)", embossed: "repeating-linear-gradient(45deg,#2a1a10 0 3px,#4a3020 3px 6px)" };
 const WX_SW = { rain: "#4a5a6e", snow: "#dfe6f0", storm: "#22262e", fog: "#b9bec4", sunset: "linear-gradient(180deg,#3c2869,#d7554b,#ffb45a)", night: "#0b1030", clear: "#6fa8d8" };
 let results = [];
 
@@ -616,7 +629,7 @@ function openSuggest() {
   if (!list.length || (list.length === 1 && list[0].v.toLowerCase() === q)) return closeSuggest();
   const hl = v => { const i = v.toLowerCase().indexOf(q); return !q || i < 0 ? esc(v) : esc(v.slice(0, i)) + "<b>" + esc(v.slice(i, i + q.length)) + "</b>" + esc(v.slice(i + q.length)); };
   box.innerHTML = list.map(o => {
-    const sw = o.k === "texture" ? TEX_SW[o.v] : o.k === "weather" ? WX_SW[o.v] : o.sw;
+    const sw = o.k === "texture" ? TEX_SW[o.v] : o.k === "finish" ? FIN_SW[o.v] : o.k === "weather" ? WX_SW[o.v] : o.sw;
     return `<div class="opt" data-v="${esc(o.v)}"><span class="sw" style="background:${sw}">${o.icon || ""}</span><span class="v">${hl(o.v)}</span><span class="k">${o.k}</span></div>`;
   }).join("") + `<div class="foot">↑↓ choose · Enter run · Esc close</div>`;
   box.querySelectorAll(".opt").forEach(el => el.onmousedown = e => { e.preventDefault(); pickSuggest(el.dataset.v); });
@@ -784,7 +797,14 @@ const DYE_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uSrc, uMask, uTex;
 uniform vec3 uColor; uniform float uUseTex, uRef;
+uniform sampler2D uPat; uniform vec2 uPx;
+// leather finish: sheen (0 matte .. 2+ lacquer), contrast, saturation, tone lift,
+// nap (suede fibre), wear (scuffed high points), emboss (tooled pattern), burnish (darker creases)
+uniform float uSheen, uContrast, uSat, uLift, uNap, uWear, uEmboss, uBurnish;
 in vec2 vUv; out vec4 o;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 srgb(vec3 c) { return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
 void main() {
@@ -800,18 +820,61 @@ void main() {
   // Dyed leather, not paint: it stays low-key like the shot (backlit, moody), so even
   // white only reaches the skin's brightness; the colour is a dye, so it's held back.
   float Lt = max(dot(T, W), 1e-4);
-  float M = uRef * 1.3 + (.10 - uRef * 1.3) * pow(Lt, .8);
-  vec3 chroma = min(mix(vec3(1.), T / Lt, .68), vec3(4.));
-  vec3 base = M * min(pow(r, 1.25), 4.) * chroma;      // folds and grain, with a little extra depth
+  float M = (uRef * 1.3 + (.10 - uRef * 1.3) * pow(Lt, .8)) * uLift;
+  vec3 chroma = min(mix(vec3(1.), T / Lt, uSat), vec3(4.));
+  float gloss = min(uSheen, 1.);
+  vec3 base = M * min(pow(r, uContrast), mix(1.5, 4., gloss)) * chroma;   // folds and grain; matte leather has no hot spots
+  base *= mix(1., smoothstep(0., 1.3, r), uBurnish);                       // burnished: creases and seams go darker
+  vec2 px = gl_FragCoord.xy;
+  if (uNap > 0.) {                                                          // suede: fibre nap + soft mottling
+    float n = hash(px) * .55 + vnoise(px / 3.) * .25 + vnoise(px / 40.) * .45;
+    base *= 1. + uNap * (n - .62) * .55;
+  }
   // leather sheen stays mostly neutral, like real finished leather
   vec3 sheen = min(L * (M / uRef), M * 6.) * .6 * mix(vec3(1.), chroma, .3) + base * .4;
-  vec3 d = mix(base, sheen, smoothstep(1.6, 5., r));
+  vec3 d = mix(base, sheen, smoothstep(1.6, 5., r) * gloss);
+  d += max(uSheen - 1., 0.) * smoothstep(1.2, 4., r) * min(L * (M / uRef), M * 8.) * .55;  // lacquer: crisp, neutral highlights
+  if (uWear > 0.) {                                                         // distressed: worn, lighter, greyer high points
+    float sc = smoothstep(.5, .78, vnoise(px / 14.) * .6 + vnoise(px / 4.) * .4) * smoothstep(.7, 2.2, r);
+    float Lw = dot(d, W);
+    d = mix(d, vec3(Lw) * 1.9 + M * .35, uWear * sc * .75);
+  }
+  if (uEmboss > 0.) {                                                       // tooled khee pattern pressed into the leather
+    // the pattern bends with the folds (warped by the cloth's own shading) and only shows where light catches it
+    vec2 ox = vec2(7., 0.) * uPx, oy = vec2(0., 7.) * uPx;
+    vec2 g = vec2(dot(lin(texture(uSrc, vUv + ox).rgb) - lin(texture(uSrc, vUv - ox).rgb), W),
+                  dot(lin(texture(uSrc, vUv + oy).rgb) - lin(texture(uSrc, vUv - oy).rgb), W)) / uRef;
+    vec2 uv = vUv + clamp(g, -3., 3.) * 3.5 * uPx;
+    float h0 = texture(uPat, uv).r, h1 = texture(uPat, uv + uPx * 1.4).r;
+    float k = uEmboss * smoothstep(.35, 1.4, r);
+    d *= (1. + k * (h0 - h1) * 1.1) * (1. - k * h0 * .13);
+  }
   // grade it into the film: shadows lose saturation, slight cool cast like the rest of the shot
   float Ld = dot(d, W);
   d = vec3(Ld) + (d - vec3(Ld)) * (.45 + .55 * smoothstep(0., M * .9, Ld));
   d *= vec3(.94, 1., 1.04);
   o = vec4(srgb(mix(s, d, m)), 1.);
 }`;
+/* real leather finishes for the deel (material treatments, rendered by the shader) */
+const FINISHES = {
+  oxblood:    { color: "#5c0f1e", sheen: 1.35, contrast: 1.35, sat: .8 },
+  cognac:     { color: "#9a4a1c", sheen: 1.1,  contrast: 1.3,  sat: .78, burnish: .7 },
+  suede:      { color: "#8a6444", sheen: 0,    contrast: .9,   sat: .72, lift: 1.3,  nap: 1.2 },
+  lacquer:    { color: "#0c3b2c", sheen: 2.6,  contrast: 1.55, sat: .8 },
+  distressed: { color: "#4e3a28", sheen: .45,  contrast: 1.1,  sat: .5,  lift: 1.1, wear: 1 },
+  embossed:   { color: "#3a2418", sheen: 1.0,  contrast: 1.25, sat: .7,  emboss: 1 },
+};
+const FINISH_DEFAULT = { sheen: 1, contrast: 1.25, sat: .68, lift: 1, nap: 0, wear: 0, emboss: 0, burnish: 0 };
+function khee(w, h) {        // tileable "alkhan khee" meander, as a soft height map
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d");
+  const t = document.createElement("canvas"); t.width = t.height = 60; const tx = t.getContext("2d");
+  tx.strokeStyle = "#fff"; tx.lineWidth = 3; tx.lineCap = "square";
+  tx.beginPath(); tx.moveTo(0, 55); tx.lineTo(55, 55); tx.lineTo(55, 5); tx.lineTo(11, 5); tx.lineTo(11, 44); tx.lineTo(44, 44); tx.lineTo(44, 16); tx.lineTo(22, 16); tx.lineTo(22, 33); tx.lineTo(33, 33); tx.stroke();
+  x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.filter = "blur(1.3px)"; x.fillStyle = x.createPattern(t, "repeat"); x.fillRect(0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, out = new Uint8Array(w * h);
+  for (let p = 0; p < out.length; p++) out[p] = d[p * 4];
+  return out;
+}
 let dyeGL = null;
 function glDye(color) {
   try {
@@ -832,8 +895,9 @@ in vec2 p; out vec2 vUv; void main() { vUv = p * .5 + .5; gl_Position = vec4(p, 
       const tex = unit => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
         for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         return t; };
-      dyeGL = { cv, gl, pr, tSrc: tex(0), tMask: tex(1), tTex: tex(2), frame: null, texName: null };
+      dyeGL = { cv, gl, pr, tSrc: tex(0), tMask: tex(1), tTex: tex(2), tPat: tex(3), frame: null, texName: null };
       gl.uniform1i(gl.getUniformLocation(pr, "uSrc"), 0); gl.uniform1i(gl.getUniformLocation(pr, "uMask"), 1); gl.uniform1i(gl.getUniformLocation(pr, "uTex"), 2);
+      gl.uniform1i(gl.getUniformLocation(pr, "uPat"), 3);
     }
     const { cv, gl, pr } = dyeGL, w = still.w, h = still.h;
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -850,6 +914,8 @@ in vec2 p; out vec2 vUv; void main() { vUv = p * .5 + .5; gl_Position = vec4(p, 
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dyeGL.tMask);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, m8);
       dyeGL.ref = Math.max(1e-4, wt ? sum / wt : .02);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dyeGL.tPat);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, khee(w, h));
       dyeGL.frame = still.stop.frame; dyeGL.texName = null;
     }
     const useTex = color in TEXTURES;
@@ -858,8 +924,12 @@ in vec2 p; out vec2 vUv; void main() { vUv = p * .5 + .5; gl_Position = vec4(p, 
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, w, h, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(textureData(color)));
       dyeGL.texName = color;
     }
-    const [r, g, b] = useTex ? [0, 0, 0] : cssRgb(color), L = v => Math.pow(v / 255, 2.2);
+    const fin = { ...FINISH_DEFAULT, ...(FINISHES[color] || {}) };
+    const [r, g, b] = useTex ? [0, 0, 0] : cssRgb(FINISHES[color]?.color || color), L = v => Math.pow(v / 255, 2.2);
     gl.useProgram(pr);
+    for (const k of ["sheen", "contrast", "sat", "lift", "nap", "wear", "emboss", "burnish"])
+      gl.uniform1f(gl.getUniformLocation(pr, "u" + k[0].toUpperCase() + k.slice(1)), fin[k]);
+    gl.uniform2f(gl.getUniformLocation(pr, "uPx"), 1 / w, 1 / h);
     gl.uniform3f(gl.getUniformLocation(pr, "uColor"), L(r), L(g), L(b));
     gl.uniform1f(gl.getUniformLocation(pr, "uUseTex"), useTex ? 1 : 0);
     gl.uniform1f(gl.getUniformLocation(pr, "uRef"), dyeGL.ref);
@@ -873,6 +943,7 @@ in vec2 p; out vec2 vUv; void main() { vUv = p * .5 + .5; gl_Position = vec4(p, 
 /* the frame's pixels, with the part repainted in a colour or texture */
 function paintPixels(color) {
   if (color && still.stop?.dye) { const gpu = glDye(color); if (gpu) return gpu; }
+  if (color in FINISHES) color = FINISHES[color].color;
   const out = new ImageData(still.w, still.h), o = out.data, src = still.src;
   o.set(src);
   if (color && color in TEXTURES) {
@@ -908,7 +979,7 @@ function fxLayer() {
   f.classList.add("show");
   return f;
 }
-const glowOf = color => ({ gold: "255,205,110", fire: "255,130,40", water: "110,200,255", snow: "235,242,255", galaxy: "205,120,255" })[color]
+const glowOf = color => FINISHES[color] ? glowOf(FINISHES[color].color) : ({ gold: "255,205,110", fire: "255,130,40", water: "110,200,255", snow: "235,242,255", galaxy: "205,120,255" })[color]
   || (() => { const [r, g, b] = cssRgb(color); const m = 255 / Math.max(60, r, g, b); return `${Math.min(255, r * m + 40) | 0},${Math.min(255, g * m + 40) | 0},${Math.min(255, b * m + 40) | 0}`; })();
 
 /* put new pixels on screen: a cross-fade, or (for paint) a wave of colour that spreads
