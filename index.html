@@ -289,7 +289,9 @@ const STOPS = [
     frame: "assets/jacket-1-52.webp",
     region: [[[640, 300], [690, 248], [780, 212], [880, 172], [945, 215], [960, 252], [1060, 252], [1120, 212], [1232, 258], [1292, 300], [1348, 360], [1348, 470], [1242, 472], [1232, 665], [778, 665], [792, 520], [720, 432], [650, 398]]],
     exclude: [[[905, 452], [1150, 488], [1146, 665], [912, 665]]],                 // the fiddle's body
-    part: (h, s, l) => clamp01((0.30 - l) / 0.12) * clamp01((0.55 - s) / 0.2),     // dark, unsaturated leather
+    part: (h, s, l) => clamp01((0.30 - l) / 0.12) * clamp01((0.55 - s) / 0.2),     // dark, unsaturated leather (fallback)
+    maskSrc: "assets/jacket-deel-mask.png",   // precise cutout of the deel (GrabCut + hand-traced keep-outs)
+    dye: true,                                // recolour on the GPU with a fabric-dye shader
     tone: { base: 0.08, gain: 2.6, tex: [0.25, 3.0] },                              // black leather: lift it so colour shows
     intro: "Freeze! That black leather deel has seen a hundred winters. Dye it, and only the deel. Skin, fiddle and mountains stay real.",
     lines: [
@@ -669,10 +671,27 @@ function loadFrame(S) {
   if (frameCache[S.frame]) { Object.assign(still, frameCache[S.frame]); return Promise.resolve(); }
   return new Promise(res => {
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
       const w = img.width, h = img.height, c = document.createElement("canvas"); c.width = w; c.height = h;
       const ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0);
       const data = ctx.getImageData(0, 0, w, h).data, mask = new Float32Array(w * h);
+      if (S.maskSrc) {                               // a precise, pre-cut mask: use it as is
+        const mi = new Image(); mi.src = S.maskSrc; await mi.decode();
+        ctx.clearRect(0, 0, w, h); ctx.drawImage(mi, 0, 0, w, h);
+        const md = ctx.getImageData(0, 0, w, h).data;
+        const mc = document.createElement("canvas"); mc.width = w; mc.height = h;
+        const mx = mc.getContext("2d"), mo = mx.createImageData(w, h);
+        let cx = 0, cy = 0, tot = 0;
+        for (let p = 0; p < mask.length; p++) {
+          const m = md[p * 4] / 255; mask[p] = m;
+          mo.data[p * 4] = mo.data[p * 4 + 1] = mo.data[p * 4 + 2] = 255; mo.data[p * 4 + 3] = md[p * 4];
+          if (m > .3) { cx += p % w; cy += (p / w) | 0; tot++; }
+        }
+        mx.putImageData(mo, 0, 0);
+        frameCache[S.frame] = { stop: S, src: data, mask, w, h, maskCanvas: mc, cx: tot ? cx / tot : w / 2, cy: tot ? cy / tot : h / 2 };
+        Object.assign(still, frameCache[S.frame]);
+        return res();
+      }
       const inR = S.region ? polyAlpha(w, h, S.region, 6) : null, outR = S.exclude ? polyAlpha(w, h, S.exclude, 4) : null;
       const keys = (S.skyKey || []).map(([x, y]) => { const i = (y * w + x) * 4; return [data[i], data[i + 1], data[i + 2]]; });
       for (let i = 0, p = 0; i < data.length; i += 4, p++) {
@@ -757,8 +776,96 @@ function textureData(name) {
   return (texCache[key] = out);
 }
 
+/* ---- GPU fabric dye (WebGL2) ----
+   Works in linear light: every pixel keeps its shading *relative to the cloth's average*,
+   so folds, seams and leather grain survive, and the dye colour carries them. Shine on the
+   leather stays shine (lightly tinted), and the mask's soft edge blends with the real frame. */
+const DYE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc, uMask, uTex;
+uniform vec3 uColor; uniform float uUseTex, uRef;
+in vec2 vUv; out vec4 o;
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 srgb(vec3 c) { return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
+void main() {
+  vec3 s = lin(texture(uSrc, vUv).rgb);
+  float m = texture(uMask, vUv).r;
+  if (m <= 0.002) { o = vec4(srgb(s), 1.); return; }
+  float L = dot(s, vec3(.2126, .7152, .0722));
+  vec3 T = uUseTex > .5 ? lin(texture(uTex, vUv).rgb) : uColor;
+  float r = L / uRef;                                  // 1.0 = average cloth tone
+  float edge = 1. - smoothstep(.8, .99, m);           // soft rim of the cutout
+  m *= 1. - edge * smoothstep(2., 5., r);              // rim pixels that are mostly sky: don't paint a halo onto the sky
+  m *= 1. - smoothstep(6., 14., r);                    // bright non-cloth bits inside (strings, beads) stay real
+  float shade = min(pow(r, 1.15), 2.4);                // folds and grain stay readable, highlights capped
+  vec3 dyed = T * shade * .56;                         // a deep, rich dye rather than a flat sticker
+  float spec = smoothstep(1.8, 6., r) * max(0., L - uRef * 1.8);   // real shine on the leather
+  float tmax = max(max(T.r, T.g), max(T.b, 1e-3));
+  dyed += spec * mix(vec3(1.), T / tmax, .45) * 1.6;
+  dyed = max(dyed, s * .35);                           // never darker than a hint of the original (black stays leather)
+  o = vec4(srgb(mix(s, dyed, m)), 1.);
+}`;
+let dyeGL = null;
+function glDye(color) {
+  try {
+    if (!dyeGL) {
+      const cv = document.createElement("canvas"), gl = cv.getContext("webgl2", { preserveDrawingBuffer: true, premultipliedAlpha: false });
+      if (!gl) return null;
+      const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o);
+        if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+      const pr = gl.createProgram();
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec2 p; out vec2 vUv; void main() { vUv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`));
+      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, DYE_FS)); gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+      gl.useProgram(pr);
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      const tex = unit => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        return t; };
+      dyeGL = { cv, gl, pr, tSrc: tex(0), tMask: tex(1), tTex: tex(2), frame: null, texName: null };
+      gl.uniform1i(gl.getUniformLocation(pr, "uSrc"), 0); gl.uniform1i(gl.getUniformLocation(pr, "uMask"), 1); gl.uniform1i(gl.getUniformLocation(pr, "uTex"), 2);
+    }
+    const { cv, gl, pr } = dyeGL, w = still.w, h = still.h;
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    if (dyeGL.frame !== still.stop.frame) {             // upload frame + mask once per stop
+      cv.width = w; cv.height = h; gl.viewport(0, 0, w, h);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dyeGL.tSrc);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(still.src.buffer, still.src.byteOffset, still.src.length));
+      const m8 = new Uint8Array(w * h); let sum = 0, wt = 0;
+      for (let p = 0; p < m8.length; p++) {
+        const m = still.mask[p]; m8[p] = m * 255;
+        if (m > .5) { const i = p * 4, f = c => Math.pow(still.src[i + c] / 255, 2.2);
+          sum += .2126 * f(0) + .7152 * f(1) + .0722 * f(2); wt++; }
+      }
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dyeGL.tMask);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, m8);
+      dyeGL.ref = Math.max(1e-4, wt ? sum / wt : .02);
+      dyeGL.frame = still.stop.frame; dyeGL.texName = null;
+    }
+    const useTex = color in TEXTURES;
+    if (useTex && dyeGL.texName !== color) {
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, dyeGL.tTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, w, h, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(textureData(color)));
+      dyeGL.texName = color;
+    }
+    const [r, g, b] = useTex ? [0, 0, 0] : cssRgb(color), L = v => Math.pow(v / 255, 2.2);
+    gl.useProgram(pr);
+    gl.uniform3f(gl.getUniformLocation(pr, "uColor"), L(r), L(g), L(b));
+    gl.uniform1f(gl.getUniformLocation(pr, "uUseTex"), useTex ? 1 : 0);
+    gl.uniform1f(gl.getUniformLocation(pr, "uRef"), dyeGL.ref);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const out = new ImageData(w, h);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(out.data.buffer));
+    return out;
+  } catch (e) { console.warn("WebGL dye unavailable, using canvas", e); dyeGL = null; return null; }
+}
+
 /* the frame's pixels, with the part repainted in a colour or texture */
 function paintPixels(color) {
+  if (color && still.stop?.dye) { const gpu = glDye(color); if (gpu) return gpu; }
   const out = new ImageData(still.w, still.h), o = out.data, src = still.src;
   o.set(src);
   if (color && color in TEXTURES) {
