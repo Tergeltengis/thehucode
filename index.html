@@ -345,7 +345,9 @@ const STOPS = [
     frame: "assets/horsehead-3-55.webp",
     region: [[[495, 262], [540, 212], [610, 180], [700, 138], [790, 95], [850, 60], [885, 35], [905, 8], [935, 0], [955, 25], [935, 62], [968, 95], [958, 138], [935, 160], [992, 182], [1062, 262], [1112, 360], [1142, 452], [1162, 560], [1172, 666], [428, 666], [440, 588], [482, 518], [540, 470], [622, 455], [700, 466], [760, 430], [805, 398], [830, 368], [700, 392], [640, 392], [580, 372], [522, 322]]],
     part: (h, s, l) => (h >= 165 && h <= 240 ? 1 : 0) * clamp01((s - 0.25) / 0.2),  // blue & turquoise enamel (silver stays silver)
-    skyKey: [[1700, 150], [150, 120]],                                              // sky is teal too: keep pixels that look like it out
+    skyKey: [[1700, 150], [150, 120]],                                              // sky is teal too: keep pixels that look like it out (fallback)
+    maskSrc: "assets/horsehead-enamel-mask.png",   // precise enamel cutout (GrabCut vs the sky + saturation key; silver, braid, gems out)
+    dye: "enamel",                                 // GPU pigment swap in OKLab: gloss, glitter and silver stay as filmed
     intro: "Freeze! 3:55, the horse head of the morin khuur, up close. Repaint its enamel. The silver filigree stays silver.",
     lines: [
       "/* Paint the horse head's enamel */",
@@ -801,7 +803,18 @@ uniform sampler2D uPat; uniform vec2 uPx;
 // leather finish: sheen (0 matte .. 2+ lacquer), contrast, saturation, tone lift,
 // nap (suede fibre), wear (scuffed high points), emboss (tooled pattern), burnish (darker creases)
 uniform float uSheen, uContrast, uSat, uLift, uNap, uWear, uEmboss, uBurnish;
+uniform float uMode, uLref, uCref;            // uMode 1 = enamel (OKLab pigment swap)
 in vec2 vUv; out vec4 o;
+vec3 toLab(vec3 c) {
+  vec3 l = vec3(dot(c, vec3(.4122214708, .5363325363, .0514459929)), dot(c, vec3(.2119034982, .6806995451, .1073969566)), dot(c, vec3(.0883024619, .2817188376, .6299787005)));
+  l = pow(max(l, 0.), vec3(1. / 3.));
+  return vec3(dot(l, vec3(.2104542553, .7936177850, -.0040720468)), dot(l, vec3(1.9779984951, -2.4285922050, .4505937099)), dot(l, vec3(.0259040371, .7827717662, -.8086757660)));
+}
+vec3 fromLab(vec3 c) {
+  vec3 l = vec3(c.x + .3963377774 * c.y + .2158037573 * c.z, c.x - .1055613458 * c.y - .0638541728 * c.z, c.x - .0894841775 * c.y - 1.2914855480 * c.z);
+  l = l * l * l;
+  return vec3(dot(l, vec3(4.0767416621, -3.3077115913, .2309699292)), dot(l, vec3(-1.2684380046, 2.6097574011, -.3413193965)), dot(l, vec3(-.0041960863, -.7034186147, 1.7076147010)));
+}
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -814,6 +827,20 @@ void main() {
   const vec3 W = vec3(.2126, .7152, .0722);
   float L = dot(s, W);
   vec3 T = uUseTex > .5 ? lin(texture(uTex, vUv).rgb) : uColor;
+  if (uMode > .5) {
+    // Enamel: swap only the pigment. Lightness follows the target colour (anchored on the bright
+    // enamel), chroma keeps its relative variation but is compressed (no neon), and glossy
+    // highlights / glitter keep their own light.
+    vec3 sl = toLab(s), tl = toLab(T);
+    float C = length(sl.yz), Ct = length(tl.yz);
+    vec2 hd = Ct > 1e-4 ? tl.yz / Ct : vec2(0.);
+    float spec = smoothstep(.72, .92, sl.x);
+    float L2 = tl.x * pow(max(sl.x, 1e-4) / uLref, .85);
+    L2 = mix(min(L2, .9), max(sl.x, L2), spec);
+    float C2 = .22 * tanh(C / uCref * Ct * .9 / .22) * (1. - spec * .6);
+    vec3 e = clamp(fromLab(vec3(L2, C2 * hd)), 0., 1.);
+    o = vec4(srgb(mix(s, e, m)), 1.); return;
+  }
   float r = L / uRef;                                   // 1.0 = the leather's average tone
   float edge = 1. - smoothstep(.8, .99, m);            // soft rim of the cutout
   m *= 1. - edge * smoothstep(2., 5., r);               // rim pixels that are mostly sky: no halo
@@ -914,6 +941,17 @@ in vec2 p; out vec2 vUv; void main() { vUv = p * .5 + .5; gl_Position = vec4(p, 
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, dyeGL.tMask);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, m8);
       dyeGL.ref = Math.max(1e-4, wt ? sum / wt : .02);
+      if (still.stop.dye === "enamel") {        // OKLab reference: bright-enamel lightness (85th pct) and mean chroma
+        const Ls = [], f = v => Math.pow(v / 255, 2.2); let cs = 0;
+        for (let p = 0; p < m8.length; p += 3) if (still.mask[p] > .5) {
+          const i = p * 4, r = f(still.src[i]), g = f(still.src[i + 1]), b = f(still.src[i + 2]);
+          const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), mm = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), ss = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+          Ls.push(.2104542553 * l + .7936177850 * mm - .0040720468 * ss);
+          cs += Math.hypot(1.9779984951 * l - 2.4285922050 * mm + .4505937099 * ss, .0259040371 * l + .7827717662 * mm - .8086757660 * ss);
+        }
+        Ls.sort((a, b) => a - b);
+        dyeGL.lref = Ls.length ? Ls[(Ls.length * .85) | 0] : .55; dyeGL.cref = Ls.length ? cs / Ls.length : .05;
+      }
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, dyeGL.tPat);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, khee(w, h));
       dyeGL.frame = still.stop.frame; dyeGL.texName = null;
@@ -930,6 +968,9 @@ in vec2 p; out vec2 vUv; void main() { vUv = p * .5 + .5; gl_Position = vec4(p, 
     for (const k of ["sheen", "contrast", "sat", "lift", "nap", "wear", "emboss", "burnish"])
       gl.uniform1f(gl.getUniformLocation(pr, "u" + k[0].toUpperCase() + k.slice(1)), fin[k]);
     gl.uniform2f(gl.getUniformLocation(pr, "uPx"), 1 / w, 1 / h);
+    gl.uniform1f(gl.getUniformLocation(pr, "uMode"), still.stop.dye === "enamel" ? 1 : 0);
+    gl.uniform1f(gl.getUniformLocation(pr, "uLref"), dyeGL.lref || .55);
+    gl.uniform1f(gl.getUniformLocation(pr, "uCref"), dyeGL.cref || .05);
     gl.uniform3f(gl.getUniformLocation(pr, "uColor"), L(r), L(g), L(b));
     gl.uniform1f(gl.getUniformLocation(pr, "uUseTex"), useTex ? 1 : 0);
     gl.uniform1f(gl.getUniformLocation(pr, "uRef"), dyeGL.ref);
