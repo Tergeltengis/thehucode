@@ -823,7 +823,7 @@ void main() {
   float M = (uRef * 1.3 + (.10 - uRef * 1.3) * pow(Lt, .8)) * uLift;
   vec3 chroma = min(mix(vec3(1.), T / Lt, uSat), vec3(4.));
   float gloss = min(uSheen, 1.);
-  vec3 base = M * min(pow(r, uContrast), mix(1.5, 4., gloss)) * chroma;   // folds and grain; matte leather has no hot spots
+  vec3 base = M * min(pow(r, uContrast), mix(1.5, 2.6, gloss)) * chroma;   // folds and grain; matte leather has no hot spots
   base *= mix(1., smoothstep(0., 1.3, r), uBurnish);                       // burnished: creases and seams go darker
   vec2 px = gl_FragCoord.xy;
   if (uNap > 0.) {                                                          // suede: fibre nap + soft mottling
