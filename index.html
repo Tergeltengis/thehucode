@@ -32,6 +32,7 @@
   .still.show { opacity: 1; }
   .still.now { transition: none; }
   .still.fxl { mix-blend-mode: screen; z-index: 2; }
+  .still.tx { z-index: 3; opacity: 1; transition: none; }
   #dye { position: absolute; inset: 0; mix-blend-mode: color; opacity: 0; transition: opacity 1.4s ease, background 1s; pointer-events: none; }
   #shade { position: absolute; inset: 0; pointer-events: none; transition: opacity 1s;
            background: linear-gradient(90deg, rgba(0,0,0,.7) 0%, rgba(0,0,0,.15) 45%, rgba(0,0,0,0) 70%); opacity: 0; }
@@ -139,23 +140,11 @@
 
   /* ---------- lesson panel ---------- */
   .lesson { position: fixed; left: 0; bottom: 78px; z-index: 12; width: min(640px, 100%); opacity: 0; transform: translateY(24px); transition: all .6s ease; pointer-events: none; }
-  body.paused .lesson { opacity: 1; transform: none; pointer-events: auto; transition-delay: 1.75s; }   /* after the stop's title card */
+  body.paused .lesson { opacity: 1; transform: none; pointer-events: auto; transition-delay: 1.1s; }   /* after the stop's title card */
   /* ---- stop transitions: shutter flash, letterbox, title card, light sweep ---- */
   #stx { position: fixed; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; }
   #stx .bar { position: absolute; left: 0; right: 0; height: 8.5vh; background: #000; transform: scaleY(0); }
   #stx .bar.top { top: 0; transform-origin: top; } #stx .bar.bot { bottom: 0; transform-origin: bottom; }
-  #stx .flash { position: absolute; inset: 0; opacity: 0; mix-blend-mode: screen;
-                background: radial-gradient(ellipse at 50% 45%, rgba(255,240,205,.95), rgba(232,181,74,.35) 45%, rgba(0,0,0,0) 78%); }
-  #stx .sweep { position: absolute; top: -20%; bottom: -20%; left: -45vw; width: 34vw; opacity: 0; mix-blend-mode: screen;
-                background: linear-gradient(100deg, rgba(255,226,160,0) 10%, rgba(255,226,160,.32) 50%, rgba(255,226,160,0) 90%); }
-  #stx .stc { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); text-align: center; opacity: 0; white-space: nowrap; }
-  #stx .ico svg { width: 52px; height: 52px; color: var(--gold); filter: drop-shadow(0 0 12px rgba(232,181,74,.45)); }
-  #stx .kick { margin-top: 14px; font-size: 12px; letter-spacing: .5em; text-transform: uppercase; color: var(--gold); text-shadow: 0 2px 12px rgba(0,0,0,.9); }
-  #stx .ttl { font-family: var(--display); font-weight: 700; font-size: clamp(46px, 7.5vw, 108px); line-height: 1; letter-spacing: .12em; text-transform: uppercase;
-              margin-top: 10px; text-shadow: 0 6px 40px rgba(0,0,0,.85); }
-  #stx .rule { height: 1px; width: min(360px, 60vw); margin: 18px auto 12px; transform: scaleX(0);
-               background: linear-gradient(90deg, rgba(232,181,74,0), var(--gold), rgba(232,181,74,0)); }
-  #stx .tc { font-size: 12px; letter-spacing: .35em; text-transform: uppercase; opacity: .75; text-shadow: 0 2px 12px rgba(0,0,0,.9); }
   .dialog { padding: 0 30px 18px; font-size: 17px; line-height: 1.85; min-height: 86px; text-shadow: 0 2px 10px rgba(0,0,0,.9); }
   .dialog .caret { display: inline-block; width: 9px; height: 1em; background: var(--gold); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
@@ -210,8 +199,7 @@
 </div>
 <div class="vignette"></div>
 <div id="stx" aria-hidden="true">
-  <div class="bar top"></div><div class="bar bot"></div><div class="flash"></div><div class="sweep"></div>
-  <div class="stc"><div class="ico"></div><div class="kick"></div><div class="ttl"></div><div class="rule"></div><div class="tc"></div></div>
+  <div class="bar top"></div><div class="bar bot"></div>
 </div>
 <div id="grain"></div>
 <canvas id="dust"></canvas>
@@ -552,32 +540,16 @@ setInterval(() => {
 let stxOn = false;
 const calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function stopIntro(i) {
-  const S = STOPS[i], st = $("stx"), c = st.querySelector(".stc"), ease = "cubic-bezier(.2,.7,.2,1)";
+  const st = $("stx"), ease = "cubic-bezier(.2,.7,.2,1)";
   stxOn = true;
-  c.querySelector(".ico").innerHTML = iconSvg(S.name);
-  c.querySelector(".kick").textContent = `Stop ${String(i + 1).padStart(2, "0")} / ${String(STOPS.length).padStart(2, "0")} · ${S.lang}`;
-  c.querySelector(".ttl").textContent = S.card.title;
-  c.querySelector(".tc").textContent = `${fmt(S.at)} · the frame is yours`;
-  if (!calmMotion) st.querySelector(".flash").animate([{ opacity: 0 }, { opacity: .6, offset: .12 }, { opacity: 0 }], { duration: 750, easing: "ease-out" });   // shutter: the moment freezes
   st.querySelectorAll(".bar").forEach(b => b.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], { duration: 800, easing: ease, fill: "forwards" }));
   if (!calmMotion) $("stage").animate([{ transform: "scale(1)" }, { transform: "scale(1.035)" }], { duration: 2800, easing: ease, fill: "forwards" });  // slow push-in
-  c.animate([{ opacity: 0, transform: "translate(-50%,-42%)" }, { opacity: 1, transform: "translate(-50%,-50%)", offset: .22 },
-             { opacity: 1, transform: "translate(-50%,-50%)", offset: .72 }, { opacity: 0, transform: "translate(-50%,-60%)" }], { duration: 2200, easing: "ease-in-out" });
-  c.querySelectorAll(".ico path, .ico circle").forEach(p => {                                  // the icon draws itself
-    p.setAttribute("pathLength", "1"); p.style.strokeDasharray = "1";
-    p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 900, delay: 80, easing: ease, fill: "both" });
-  });
-  c.querySelector(".ttl").animate([{ letterSpacing: ".5em", filter: "blur(10px)", opacity: 0 }, { letterSpacing: ".12em", filter: "blur(0px)", opacity: 1 }],
-                                  { duration: 950, delay: 140, easing: ease, fill: "both" });
-  c.querySelector(".rule").animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: 850, delay: 320, easing: ease, fill: "both" });
 }
 function stopOutro() {
   if (!stxOn) return; stxOn = false;
   const st = $("stx"), ease = "cubic-bezier(.5,0,.2,1)";
   st.querySelectorAll(".bar").forEach(b => b.animate([{ transform: "scaleY(1)" }, { transform: "scaleY(0)" }], { duration: 750, easing: ease, fill: "forwards" }));
   $("stage").animate([{ transform: "scale(1.035)" }, { transform: "scale(1)" }], { duration: 950, easing: ease, fill: "forwards" });
-  st.querySelector(".sweep").animate([{ transform: "translateX(0) skewX(-18deg)", opacity: 0 }, { opacity: 1, offset: .3 },
-                                      { transform: "translateX(190vw) skewX(-18deg)", opacity: 0 }], { duration: 950, easing: "ease-in-out" });   // light sweeps, the film rolls on
 }
 
 function enterStop(i) {
@@ -594,7 +566,18 @@ function enterStop(i) {
 
 function resume() {
   held = false; closeSuggest();
+  const box = $("frames"), top = [...box.querySelectorAll(".still.img")].pop(), name = STOPS[current].name;
+  let snap = null;
+  if (top) {                                     // what's on screen now (paint + weather), to transition away from
+    snap = document.createElement("canvas"); snap.width = top.width; snap.height = top.height;
+    const x = snap.getContext("2d"); x.drawImage(top, 0, 0);
+    const f = box.querySelector(".fxl"); if (f) { x.globalCompositeOperation = "screen"; x.drawImage(f, 0, 0); }
+  }
   clearEffects();
+  if (snap) {
+    txRun(snap, name, -1, 1050).then(done => { if (done) txHide(); });
+    box.querySelectorAll(".still:not(.tx)").forEach(c => c.remove());   // the transition canvas carries the picture now
+  }
   document.querySelectorAll(".star").forEach(s => s.classList.remove("on"));
   $("continue").classList.remove("show");
   player.setVolume(muted ? 0 : 100);
@@ -630,6 +613,7 @@ function snapshot() {
 }
 
 function clearEffects() {
+  txToken++; txHide();
   stopOutro();
   $("fx").style.filter = "";
   $("dye").style.opacity = 0;
@@ -673,8 +657,8 @@ function renderLesson(n) {
   $("runBtn").onclick = () => { closeSuggest(); run(); };
 
   $("dialog").innerHTML = "";
-  setTimeout(() => { if (current === n && mode === "paused") type(S.intro); }, 1850);       // after the title card
-  setTimeout(() => { if (current === n && mode === "paused") slot.focus({ preventScroll: true }); }, 2300);
+  setTimeout(() => { if (current === n && mode === "paused") type(S.intro); }, 1200);       // after the title card
+  setTimeout(() => { if (current === n && mode === "paused") slot.focus({ preventScroll: true }); }, 1700);
 }
 
 /* ---- autocomplete dropdown ---- */
@@ -957,6 +941,112 @@ function khee(w, h) {        // tileable "alkhan khee" meander, as a soft height
   for (let p = 0; p < out.length; p++) out[p] = d[p * 4];
   return out;
 }
+/* ---- picture transitions between the live video and a stop's frame (WebGL) ----
+   The frozen frame IS the video's frame, so an effect on it reads as an effect on the film.
+   Jacket: the frame assembles from glowing shards. Nature: it burns in through ember-edged smoke.
+   Fiddle: a sound wave ripples out from the horse head. Played backwards on resume.  */
+const TX_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uImg; uniform float uP, uT, uAsp; uniform int uKind; uniform vec2 uC;
+in vec2 vUv; out vec4 o;
+float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2 h2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 5; i++) { v += a * vn(p); p *= 2.03; a *= .5; } return v; }
+vec3 img(vec2 uv) { return texture(uImg, clamp(uv, 0., 1.)).rgb; }
+const vec3 GOLD = vec3(1., .78, .38);
+void main() {
+  vec2 uv = vec2(vUv.x, 1. - vUv.y), A = vec2(uAsp, 1.);
+  vec3 col; float a; vec3 glow = vec3(0.);
+  if (uKind == 0) {                                   // shards
+    vec2 g = uv * A * 4.2, ip = floor(g), fp = fract(g), cid = vec2(0.);
+    float d1 = 9., d2 = 9.;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 b = vec2(i, j), r = b + h2(ip + b) - fp; float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; cid = ip + b; } else if (d < d2) d2 = d;
+    }
+    float edge = sqrt(d2) - sqrt(d1);
+    vec2 cc = (cid + h2(cid)) / 4.2 / A;
+    float delay = h1(cid) * .3 + length((cc - vec2(.5)) * A) / (uAsp * .5) * .45;
+    float t = clamp((uP - delay * .72) / .28, 0., 1.), te = t * t * (3. - 2. * t);
+    vec2 dir = normalize((cc - vec2(.5)) * A + 1e-4) / A;
+    vec2 suv = uv + dir * (1. - te) * .08 + (uv - cc) * (1. - te) * .35;
+    float s = (1. - te) * .012;
+    col = vec3(img(suv + vec2(s, 0.)).r, img(suv).g, img(suv - vec2(s, 0.)).b);
+    a = mix(smoothstep(0., .05, edge - (1. - te) * .55), 1., smoothstep(.8, 1., te)) * step(.001, te);
+    glow = GOLD * (1. - smoothstep(0., .05, edge)) * te * (1. - te) * 3.5;
+  } else if (uKind == 1) {                            // ember burn
+    float n = fbm(uv * A * 2.2 + vec2(0., uT * .04));
+    float th = uP * 1.3 - .15;
+    vec2 suv = uv + vec2(0., (fbm(uv * A * 9. + uT) - .5) * .012 * (1. - uP));
+    col = img(suv);
+    a = smoothstep(th, th - .035, n);
+    float ring = smoothstep(.06, 0., abs(n - th)) * (1. - smoothstep(.92, 1., uP));
+    glow = mix(vec3(1., .3, .04), vec3(1., .86, .45), smoothstep(.0, .06, th - n)) * ring * 1.6;
+  } else {                                            // ripple / sound wave
+    vec2 dv = (uv - uC) * A; float d = length(dv), R = uP * 2.1;
+    float w = exp(-pow((d - R) / .085, 2.)), w2 = exp(-pow((d - R + .16) / .05, 2.)) * .5;
+    vec2 n = normalize(dv + 1e-5) / A;
+    vec2 suv = uv - n * (w * .045 + w2 * .02) * (1. - uP * .6);
+    float s = (w + w2) * .014;
+    col = vec3(img(suv + n * s).r, img(suv).g, img(suv - n * s).b);
+    a = smoothstep(R + .02, R - .06, d);
+    glow = GOLD * (w * .9 + w2 * .5) * (1. - smoothstep(.85, 1., uP));
+  }
+  float ga = clamp(max(glow.r, max(glow.g, glow.b)), 0., 1.);
+  o = vec4(col * a + glow * (1. - a * .5), clamp(a + ga, 0., 1.));
+}`;
+const TX = { Jacket: { kind: 0 }, Nature: { kind: 1 }, Fiddle: { kind: 2, c: [.37, .42] } };
+let tx = null, txToken = 0;
+function txCanvas() {
+  if (!tx) {
+    const cv = document.createElement("canvas"); cv.className = "still show now tx";
+    const gl = cv.getContext("webgl2", { premultipliedAlpha: true, alpha: true });
+    if (!gl) return null;
+    const sh = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec2 p; out vec2 vUv; void main() { vUv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }`));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, TX_FS)); gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+    gl.useProgram(pr);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const U = n => gl.getUniformLocation(pr, n);
+    tx = { cv, gl, u: { P: U("uP"), T: U("uT"), Asp: U("uAsp"), Kind: U("uKind"), C: U("uC") } };
+  }
+  $("frames").appendChild(tx.cv);                   // (re)attach on top
+  return tx;
+}
+function txHide() { if (tx) tx.cv.style.display = "none"; }
+function txRun(src, name, dir, dur) {               // dir 1: live video -> frame, -1: frame -> live video
+  return new Promise(res => {
+    let T; try { T = txCanvas(); } catch (e) { console.warn("transition unavailable", e); T = null; }
+    if (!T) return res(undefined);
+    const { cv, gl, u } = T, cfg = TX[name] || { kind: 0 };
+    if (cv.width !== src.width || cv.height !== src.height) { cv.width = src.width; cv.height = src.height; }
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.uniform1i(u.Kind, cfg.kind); gl.uniform2f(u.C, ...(cfg.c || [.5, .5])); gl.uniform1f(u.Asp, cv.width / cv.height);
+    cv.style.display = "";
+    const my = ++txToken, t0 = performance.now(), D = calmMotion ? 500 : dur;
+    const draw = p => { gl.uniform1f(u.P, p); gl.uniform1f(u.T, performance.now() / 1000); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+    const frame = now => {
+      if (my !== txToken) return res(false);
+      const k = clamp01((now - t0) / D), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      draw(dir > 0 ? e : 1 - e);
+      if (k < 1) requestAnimationFrame(frame); else res(true);
+    };
+    frame(t0);                                       // first frame now, so nothing flashes
+  });
+}
+
 let dyeGL = null;
 function glDye(color) {
   try {
@@ -1088,6 +1178,11 @@ function present(img, how, color) {
   fxx.clearRect(0, 0, W, H);
   const cleanup = () => { const all = [...box.querySelectorAll(".still.img")]; all.slice(0, all.indexOf(cv)).forEach(c => c.remove()); };
   const hasOld = box.querySelectorAll(".still.img.show").length > 0;
+  if (how === "cut") {                                                   // the picture transition already played: just be there
+    cv.getContext("2d").putImageData(img, 0, 0); cv.classList.add("show", "now"); cleanup();
+    if (mode === "paused") $("fx").style.visibility = "hidden";
+    return token;
+  }
   if (how === "fade" || !hasOld) {
     cv.getContext("2d").putImageData(img, 0, 0);
     // fade in, driven from code (same clock as the weather animation)
@@ -1145,7 +1240,7 @@ function present(img, how, color) {
   return token;
 }
 
-function drawFrame(color) { present(paintPixels(color), color ? "reveal" : "fade", color); }
+function drawFrame(color, how) { present(paintPixels(color), how || (color ? "reveal" : "fade"), color); }
 
 /* ================= weather (Nature stop) =================
    land(): how the weather changes the light on the ground; sky(): what the sky becomes.
@@ -1276,14 +1371,21 @@ function weatherFx(name, token) {
   })(performance.now());
 }
 
-async function showFrame() { await loadFrame(STOPS[current]); if (mode === "paused") drawFrame(null); }
+async function showFrame() {
+  const i = current; await loadFrame(STOPS[i]);
+  if (mode !== "paused" || current !== i) return;
+  const done = await txRun(new ImageData(new Uint8ClampedArray(still.src), still.w, still.h), STOPS[i].name, 1, 1300);
+  if (mode !== "paused" || current !== i) return;
+  if (!done && done !== undefined) return;            // cancelled by a newer transition
+  drawFrame(null, "cut"); txHide();
+}
 async function paintPart(color) { await loadFrame(STOPS[current]); drawFrame(color); }
 function hideFrame() {
   animToken++;                                   // stops any paint or weather animation
   $("fx").style.visibility = "";                 // video back under the fading frame
   const box = $("frames");
-  [...box.children].forEach(c => c.classList.remove("show"));
-  setTimeout(() => { if (mode !== "paused") box.innerHTML = ""; }, 1000);
+  [...box.children].forEach(c => c.classList.contains("tx") || c.classList.remove("show"));
+  setTimeout(() => { if (mode !== "paused") [...box.children].forEach(c => c.classList.contains("tx") || c.remove()); }, 1000);
 }
 
 /* ================= dust motes during stops ================= */
