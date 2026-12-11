@@ -554,6 +554,7 @@ function setMode(m) {
 function setHeld(h) {
   held = h;
   document.body.classList.toggle("held", h);
+  if (mode === "paused") stopMusic.hold(h);
   if (h) player.pauseVideo(); else player.playVideo();
 }
 function togglePlay() {
@@ -679,7 +680,8 @@ function stopOutro() {
 function enterStop(i) {
   current = i; next = i + 1; solved = false;
   setMode("paused");
-  player.setVolume(muted ? 0 : 18);                                        // music keeps breathing, quietly
+  player.setVolume(0);                                                     // the video goes silent: the stop has its own music
+  stopMusic.play();
   document.querySelectorAll(".star").forEach((s, k) => s.classList.toggle("on", k === i));
   document.querySelectorAll(".star")[i]?.classList.add("done");
   $("continue").classList.remove("show");
@@ -741,6 +743,7 @@ function snapshot() {
 }
 
 function clearEffects() {
+  stopMusic.stop();
   txToken++; txHide();
   wxShowPanel(false); wxOff();
   stopOutro();
@@ -1464,6 +1467,40 @@ function thunder({ delay, power, pan, soft }) {
     voice(90, 1.5, t + .25, soft ? 2.6 : 4.4, .9, .7);                    // the low roll
   } catch (e) { /* no audio: the storm stays silent */ }
 }
+/* the stop's music: while the frame is frozen the video goes silent and a 16-bar loop from the middle
+   of the instrumental plays instead (2:31-3:00 of the track, cut on bar lines at 132 BPM, seam crossfaded).
+   Web Audio loops it sample-exactly; FLAC has no encoder padding, so there is no gap at the seam. */
+const stopMusic = (() => {
+  const VOL = .7;
+  let buf = null, loading = null, src = null, gain = null;
+  const ctx = () => { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); return actx; };
+  const load = () => loading || (loading = fetch("assets/stop-loop.flac").then(r => r.arrayBuffer())
+    .then(a => ctx().decodeAudioData(a)).then(b => (buf = b)).catch(e => { console.warn("stop music unavailable", e); loading = null; }));
+  function stop(fade = .8) {
+    if (!src) return;
+    const c = actx, g = gain, s = src, now = c.currentTime; src = gain = null;
+    g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, now + fade);
+    s.stop(now + fade + .05);
+  }
+  async function play() {
+    const c = ctx(); if (c.state === "suspended" && !held) c.resume();
+    const want = current;
+    await load();
+    if (!buf || mode !== "paused" || current !== want) return;
+    stop(.3);
+    gain = c.createGain(); gain.gain.setValueAtTime(0, c.currentTime);
+    gain.gain.linearRampToValueAtTime(muted ? 0 : VOL, c.currentTime + 1.4);       // swell in under the freeze
+    src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    src.connect(gain).connect(c.destination); src.start();
+  }
+  function setMuted() {
+    if (!gain) return;
+    const now = actx.currentTime; gain.gain.cancelScheduledValues(now); gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.linearRampToValueAtTime(muted ? 0 : VOL, now + .2);
+  }
+  function hold(h) { if (actx && src) h ? actx.suspend() : actx.resume(); }
+  return { load, play, stop, setMuted, hold, ctx, get playing() { return !!src; }, get level() { return gain ? gain.gain.value : 0; } };
+})();
 function wxPanelSync(name) { $("wxg").querySelectorAll(".wxb").forEach(b => b.classList.toggle("on", b.dataset.v === name)); }
 function wxShowPanel(on) {                              // the ⚙ button is there on the Nature stop; the modal opens from it
   $("wxBtn").classList.toggle("show", on);
@@ -1607,6 +1644,7 @@ function hideFrame() {
 /* ================= wiring ================= */
 $("start").onclick = () => {
   if (!ready) return;
+  try { const c = stopMusic.ctx(); if (c.state === "suspended") c.resume(); stopMusic.load(); } catch (e) {}
   $("intro").classList.add("hide");
   next = 0; results = []; player.setVolume(muted ? 0 : 100); player.seekTo(0, true); player.playVideo();
   setMode("playing");
@@ -1640,7 +1678,8 @@ $("again").onclick = () => {
 };
 $("mute").onclick = e => {
   muted = !muted; e.target.textContent = "Sound: " + (muted ? "off" : "on");
-  player.setVolume(muted ? 0 : mode === "paused" ? 18 : 100);
+  player.setVolume(muted || mode === "paused" ? 0 : 100);
+  stopMusic.setMuted();
 };
 addEventListener("keydown", e => { if (e.key === "Enter" && $("continue").classList.contains("show") && document.activeElement !== $("slot")) resume(); });
 </script>
