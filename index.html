@@ -357,7 +357,7 @@
     <h1>HU<br/>Code</h1>
     <p class="lede">Watch “Yuve Yuve Yu” by The HU. Three times the video freezes and hands you the code. Dye the warrior's deel, command the sky over the canyon, and repaint the horse head of the fiddle.</p>
     <button class="btn" id="start" disabled>Loading…</button>
-    <div class="small">Sound on · about 6 minutes</div>
+    <div class="small">Sound on · about 5 minutes</div>
   </div>
   <div class="credit">Banner © The HU, from <a href="https://www.thehuofficial.com/" target="_blank" rel="noopener">thehuofficial.com</a> · fan project, not affiliated with the band</div>
 </section>
@@ -559,7 +559,7 @@ function setHeld(h) {
 }
 function togglePlay() {
   if (!ready || mode === "intro" || mode === "outro") return;
-  if (mode === "stopped") { held = false; seekAnywhere(0); return; }
+  if (mode === "stopped") { held = false; seekAnywhere(START); return; }
   setHeld(!held);
 }
 function stopAll() {
@@ -569,7 +569,7 @@ function stopAll() {
   $("outro").classList.add("hide");
   document.querySelectorAll(".star").forEach(s => s.classList.remove("done", "on"));
   next = 0; held = true; results = [];
-  player.seekTo(0, true); player.pauseVideo();
+  player.seekTo(START, true); player.pauseVideo();
   setMode("stopped");
 }
 
@@ -577,7 +577,7 @@ function stopAll() {
 function onYouTubeIframeAPIReady() {
   player = new YT.Player("yt", {
     videoId: VIDEO_ID,
-    playerVars: { cc_load_policy: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, origin: location.origin },
+    playerVars: { start: 60, cc_load_policy: 0, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, disablekb: 1, fs: 0, origin: location.origin },
     events: {
       onReady: () => { try { player.unloadModule("captions"); player.unloadModule("cc"); } catch (e) {} ready = true; $("start").disabled = false; $("start").textContent = "Start"; buildTimeline(); },
       onStateChange: e => {
@@ -590,6 +590,10 @@ function onYouTubeIframeAPIReady() {
 
 const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const duration = () => player.getDuration() || 352;
+/* the cut: the film starts at 1:00. Times shown stay the video's own (stops at 1:52, 2:04, 3:55);
+   the timeline spans 1:00 to the end, and nothing plays or seeks before 1:00. */
+const START = 60;
+const frac = t => clamp01((t - START) / (duration() - START));
 
 function buildTimeline() {
   const track = $("track");
@@ -598,14 +602,14 @@ function buildTimeline() {
     st.className = "star"; st.title = `Jump to stop ${i + 1}: ${s.name} (${fmt(s.at)})`;
     st.innerHTML = `<span class="gem">${iconSvg(s.name)}</span><span class="lab">${fmt(s.at)} · ${s.name}</span>`;
     const tick = document.createElement("span"); tick.className = "tick";
-    tick.style.left = (s.at / duration() * 100) + "%"; track.appendChild(tick);
+    tick.style.left = (frac(s.at) * 100) + "%"; track.appendChild(tick);
     st.onclick = e => { e.stopPropagation(); jumpToStop(i); };
     track.appendChild(st);
   });
   layoutStars(); addEventListener("resize", layoutStars);
   // click anywhere on the bar to seek
-  const timeAt = e => { const r = track.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * duration(); };
-  track.addEventListener("mousemove", e => { const t = timeAt(e); $("tip").textContent = fmt(t); $("tip").style.left = (t / duration() * 100) + "%"; });
+  const timeAt = e => { const r = track.getBoundingClientRect(); return START + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (duration() - START); };
+  track.addEventListener("mousemove", e => { const t = timeAt(e); $("tip").textContent = fmt(t); $("tip").style.left = (frac(t) * 100) + "%"; });
   track.addEventListener("click", e => seekAnywhere(timeAt(e)));
 }
 
@@ -613,7 +617,7 @@ function buildTimeline() {
    and flip every other crowded label above the bar so labels never collide */
 function layoutStars() {
   const W = $("track").clientWidth, GAP = 40, stars = [...document.querySelectorAll(".star")];
-  const x = STOPS.map(s => s.at / duration() * W);
+  const x = STOPS.map(s => frac(s.at) * W);
   const pos = [...x];
   for (let i = 1; i < pos.length; i++) pos[i] = Math.max(pos[i], pos[i - 1] + GAP);          // push right
   for (let i = pos.length - 1; i >= 0; i--) {                                                  // keep inside, pull back left
@@ -638,6 +642,7 @@ function jumpToStop(i) {
 
 /* seek to any time; the next stop ahead of it will still catch the video */
 function seekAnywhere(t) {
+  t = Math.max(START, t);
   held = false;
   clearEffects();
   $("outro").classList.add("hide");
@@ -652,7 +657,8 @@ function seekAnywhere(t) {
 setInterval(() => {
   if (!ready) return;
   const t = player.getCurrentTime();
-  $("fill").style.width = (t / duration() * 100) + "%";
+  $("fill").style.width = (frac(t) * 100) + "%";
+  if (mode === "playing" && !held && t < START - .5) player.seekTo(START, true);   // never show the cut minute
   $("clock").textContent = `${fmt(t)} / ${fmt(duration())}`;
   if (mode === "playing" && next < STOPS.length && t >= STOPS[next].at && t < STOPS[next].at + 4) enterStop(next);
   if (mode === "paused" && !held) {
@@ -1646,7 +1652,7 @@ $("start").onclick = () => {
   if (!ready) return;
   try { const c = stopMusic.ctx(); if (c.state === "suspended") c.resume(); stopMusic.load(); } catch (e) {}
   $("intro").classList.add("hide");
-  next = 0; results = []; player.setVolume(muted ? 0 : 100); player.seekTo(0, true); player.playVideo();
+  next = 0; results = []; player.setVolume(muted ? 0 : 100); player.seekTo(START, true); player.playVideo();
   setMode("playing");
 };
 $("continue").onclick = resume;
@@ -1674,7 +1680,7 @@ $("again").onclick = () => {
   held = false;
   $("outro").classList.add("hide");
   document.querySelectorAll(".star").forEach(s => s.classList.remove("done", "on"));
-  clearEffects(); next = 0; results = []; player.seekTo(0, true); player.playVideo(); setMode("playing");
+  clearEffects(); next = 0; results = []; player.seekTo(START, true); player.playVideo(); setMode("playing");
 };
 $("mute").onclick = e => {
   muted = !muted; e.target.textContent = "Sound: " + (muted ? "off" : "on");
