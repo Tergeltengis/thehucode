@@ -332,7 +332,7 @@ const paintName = v => (v.toLowerCase() in TEXTURES ? v.toLowerCase() : v);
 /* stop-mark icons (24x24 line icons, drawn in currentColor) */
 const ICONS = {
   // deel: robe with long sleeves and the diagonal overlap closure
-  Jacket: '<path d="M8 3 4 5 2 12.5l3 .8L6.5 9.5V21h11V9.5l1.5 3.8 3-.8L20 5l-4-2-4 3.5z"/><path d="M12 6.5 17.5 11"/><path d="M6.5 16h11"/>',
+  Deel: '<path d="M8 3 4 5 2 12.5l3 .8L6.5 9.5V21h11V9.5l1.5 3.8 3-.8L20 5l-4-2-4 3.5z"/><path d="M12 6.5 17.5 11"/><path d="M6.5 16h11"/>',
   // weather: cloud with lightning
   Nature: '<path d="M6.5 15h11a3.6 3.6 0 0 0 .5-7.2A5.2 5.2 0 0 0 8 7.4 3.8 3.8 0 0 0 6.5 15z"/><path d="M12.6 15.5 10.4 19h3.2l-2 3.6"/>',
   // horse head fiddle: big carved horse head, the neck, trapezoid body
@@ -342,7 +342,7 @@ const iconSvg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 
 const STOPS = [
   {
-    at: 112.0, hold: 1.2, name: "Jacket", lang: "HTML",
+    at: 112.0, hold: 1.2, name: "Deel", lang: "HTML",
     frame: "assets/jacket-1-52.webp",
     region: [[[640, 300], [690, 248], [780, 212], [880, 172], [945, 215], [960, 252], [1060, 252], [1120, 212], [1232, 258], [1292, 300], [1348, 360], [1348, 470], [1242, 472], [1232, 665], [778, 665], [792, 520], [720, 432], [650, 398]]],
     exclude: [[[905, 452], [1150, 488], [1146, 665], [912, 665]]],                 // the fiddle's body
@@ -997,7 +997,7 @@ function khee(w, h) {        // tileable "alkhan khee" meander, as a soft height
 }
 /* ---- picture transitions between the live video and a stop's frame (WebGL) ----
    The frozen frame IS the video's frame, so an effect on it reads as an effect on the film.
-   Jacket: the frame assembles from glowing shards. Nature: it burns in through ember-edged smoke.
+   Deel: the frame assembles from glowing shards. Nature: it burns in through ember-edged smoke.
    Fiddle: a sound wave ripples out from the horse head. Played backwards on resume.  */
 const TX_FS = `#version 300 es
 precision highp float;
@@ -1051,7 +1051,7 @@ void main() {
   float ga = clamp(max(glow.r, max(glow.g, glow.b)), 0., 1.);
   o = vec4(col * a + glow * (1. - a * .5), clamp(a + ga, 0., 1.));
 }`;
-const TX = { Jacket: { kind: 0 }, Nature: { kind: 1 }, Fiddle: { kind: 2, c: [.37, .42] } };
+const TX = { Deel: { kind: 0 }, Nature: { kind: 1 }, Fiddle: { kind: 2, c: [.37, .42] } };
 let tx = null, txToken = 0;
 function txCanvas() {
   if (!tx) {
