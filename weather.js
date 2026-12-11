@@ -41,7 +41,7 @@ const PRESETS = {
 };
 export const WEATHERS = Object.keys(PRESETS);
 
-export async function createWeather({ frameUrl, auxUrl }) {
+export async function createWeather({ frameUrl, auxUrl, onThunder }) {
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, alpha: false, forceWebGL: /[?&]webgl\b/.test(location.search) });
@@ -66,7 +66,7 @@ export async function createWeather({ frameUrl, auxUrl }) {
   const cur = structuredClone(PRESETS.clear);       // what's on screen, gliding toward `target`
   let target = structuredClone(PRESETS.clear);
   for (const k of keys) U[k] = Array.isArray(cur[k]) ? uniform(cur[k].length === 3 ? new THREE.Vector3(...cur[k]) : new THREE.Vector2(...cur[k])) : uniform(cur[k]);
-  const uDrift = uniform(0), uT = uniform(0), uWind = uniform(.25), uAmt = uniform(1), uFlash = uniform(0), uBolt = uniform(0), uBoltX = uniform(.6), uIn = uniform(0);
+  const uDrift = uniform(0), uT = uniform(0), uWind = uniform(.25), uAmt = uniform(1), uFlash = uniform(0), uBolt = uniform(0), uBoltX = uniform(.6), uIn = uniform(0), uCF = uniform(new THREE.Vector3(1000, 40, 0)), uCool = uniform(0);
 
   /* ---------------- helpers ---------------- */
   const hash12 = p => { const a = fract(vec3(p.x, p.y, p.x).mul(.1031)); const b = a.add(dot(a, a.yzx.add(33.33))); return fract(b.x.add(b.y).mul(b.z)); };
@@ -209,16 +209,29 @@ export async function createWeather({ frameUrl, auxUrl }) {
     const ring = exp(rr.sub(ph.mul(6)).pow(2).negate().mul(1.2)).mul(float(1).sub(ph)).mul(step(.55, gh));
     col.assign(col.add(U.skyHor.mul(ring).mul(rainK).mul(.35).mul(land).mul(ss(.7, .3, depth))));
 
-    /* --- lightning: the bolt behind the far hills, the flash on everything --- */
-    const bt = texture(tBolt, st).r, occl = ss(.82, .9, depth).mul(uBolt);
-    col.assign(col.add(vec3(.55, .62, .9).mul(bt).mul(.45).mul(occl)));                // glow in the rain
-    col.assign(mix(col, vec3(.96, .97, 1.0), pow(bt, 6.).mul(occl)));                 // the white-hot channel
-    const flashLand = uFlash.mul(exp(abs(st.x.sub(uBoltX)).mul(-2.5)).mul(.7).add(.3));
-    col.assign(col.add(col.mul(flashLand).mul(mix(3.2, 1.6, land))).add(vec3(.55, .6, .75).mul(flashLand).mul(.06)));
-    col.assign(col.add(vec3(.6, .65, .8).mul(uFlash).mul(dens).mul(skyM).mul(.5)));
+    /* --- lightning ---
+       R of the bolt texture: the white-hot channel, G: its glow in the wet air. Both sit behind the near rock.
+       The flash lights the clouds around the bolt, then the land, in a cold blue-white; in-cloud flashes
+       (uCF: x, y, strength) light the cloud deck from inside without a visible bolt. */
+    const bt = texture(tBolt, st), occl = ss(.7, .78, depth).mul(uBolt);
+    const bx = uBoltX.mul(W), dxb = abs(px.x.sub(bx));
+    const boltAir = bt.g.mul(ss(.35, .7, depth)).mul(uBolt).mul(float(1).add(rainK.mul(.8)));   // the halo hangs in the air: only the near rock hides it                    // glow scattered by the rain
+    col.assign(col.add(vec3(.48, .56, .95).mul(boltAir).mul(.38)));
+    col.assign(mix(col, vec3(.97, .98, 1.0), clamp(pow(bt.r, 1.6).mul(occl).mul(1.15), 0, 1)));
+    const cloudLit = uFlash.mul(exp(dxb.div(-420))).mul(dens.mul(.85).add(.15)).mul(skyM);
+    const cf = uCF.z.mul(exp(length(px.sub(uCF.xy).mul(vec2(1, 2.4))).div(-240))).mul(dens.mul(.9).add(.1)).mul(skyM);
+    col.assign(col.add(vec3(.62, .68, .95).mul(cloudLit.mul(1.6).add(cf.mul(1.3)))));
+    const near = exp(dxb.div(-650)).mul(.65).add(.35);
+    const flashLand = uFlash.mul(near).add(uCF.z.mul(.18)).mul(land);
+    const flashTone = mix(vec3(luminance(col)).mul(vec3(.82, .9, 1.12)), col, .45);            // lightning has no colour of its own
+    col.assign(col.add(flashTone.mul(flashLand).mul(mix(2.4, 3.6, depth))).add(vec3(.45, .5, .68).mul(flashLand).mul(.05)));
+    // wet ground mirrors the flash
+    col.assign(col.add(vec3(.5, .56, .8).mul(flashLand).mul(U.wet).mul(pow(ss(.2, .7, L), 2.)).mul(.25)));
+    // the dark after the flash: eyes adjusting
+    col.assign(col.mul(float(1).sub(uCool.mul(.18))));
 
     /* --- falling rain and snow in front of everything (near layers are not hidden by the rock) --- */
-    const rainLight = mix(U.skyHor, vec3(1), .35).mul(mix(.55, 1.6, uFlash));
+    const rainLight = mix(U.skyHor, vec3(1), .35).mul(float(.55).add(uFlash.mul(1.1)).add(uCF.z.mul(.35)));   // rain glitters in the flash
     col.assign(col.add(rainLight.mul(rNear.mul(.20).add(rMid.mul(.17)).add(rFar.mul(.12)))));
     const flK = U.flakes.mul(A);
     const fNear = snowLayer(px, 120, 70, 6.5, 4.5, flK, 2.1);
@@ -244,28 +257,68 @@ export async function createWeather({ frameUrl, auxUrl }) {
   scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
 
   /* ---------------- animation ---------------- */
-  let drift = 0, raf = 0, last = performance.now(), clock = 0, running = false, nextStrike = 0, boltLife = 0, flash = 0, strikeQ = [];
+  let drift = 0, raf = 0, last = performance.now(), clock = 0, running = false, nextStrike = 0, nextCloud = 0,
+      boltLife = 0, boltHold = 0, flash = 0, cool = 0, strokes = [], cfx = 1000, cfy = 40, cfa = 0, cfq = [];
   const R = Math.random;
+  // where the land meets the sky behind the far hills, per column: the bolt grounds there
+  const groundAt = (() => {
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g2 = c.getContext("2d"); g2.drawImage(tAux.image, 0, 0, W, H);
+    const d = g2.getImageData(0, 0, W, H).data, out = new Float32Array(W);
+    for (let xx = 0; xx < W; xx++) { let yy = 0; while (yy < H - 1 && d[(yy * W + xx) * 4] > 196) yy++; out[xx] = yy; }   // first land nearer than depth .77: the far valley floor
+    return xx => out[Math.max(0, Math.min(W - 1, xx | 0))];
+  })();
+  // fractal bolt: midpoint displacement, branches that fork off and fade
+  function zig(a, b, rough, n) {
+    let pts = [a, b];
+    for (let it = 0; it < n; it++) {
+      const nx = [pts[0]];
+      for (let i = 1; i < pts.length; i++) {
+        const [x1, y1] = pts[i - 1], [x2, y2] = pts[i], len = Math.hypot(x2 - x1, y2 - y1);
+        const nxv = -(y2 - y1) / len, nyv = (x2 - x1) / len, o = (R() - .5) * len * rough;
+        nx.push([(x1 + x2) / 2 + nxv * o, (y1 + y2) / 2 + nyv * o], pts[i]);
+      }
+      pts = nx;
+    }
+    return pts;
+  }
   function drawBolt() {
     const x = boltCv.getContext("2d"); x.clearRect(0, 0, W, H);
-    const x0 = 760 + R() * 1120, end = 120 + R() * 60;
-    const path = [[x0, -4]];
-    while (path.at(-1)[1] < end) { const [a, b] = path.at(-1); path.push([a + (R() - .5) * 26, b + 5 + R() * 11]); }
-    const branches = [3, 6, 9, 12].filter(i => i < path.length - 2 && R() < .8).map(i => {
-      const q = [path[i]], dir = R() < .5 ? -1 : 1;
-      for (let k = 0; k < 4 + R() * 6; k++) q.push([q[k][0] + dir * (2 + R() * 14), q[k][1] + 4 + R() * 8]); return q; });
-    const line = (pts, w, a, blur) => { x.shadowBlur = blur; x.shadowColor = `rgba(190,210,255,${a})`; x.strokeStyle = `rgba(255,255,255,${a})`; x.lineWidth = w;
+    const x0 = 700 + R() * 1250, gx = x0 + (R() - .5) * 160, gy = groundAt(gx);
+    const main = zig([x0, -10], [gx, gy], .55, 6);
+    const branches = [];
+    for (let i = 6; i < main.length - 10; i += 3 + (R() * 6 | 0)) if (R() < .55) {
+      const [sx, sy] = main[i], ang = (R() < .5 ? -1 : 1) * (.35 + R() * .7), L2 = 25 + R() * 70;
+      branches.push({ pts: zig([sx, sy], [sx + Math.sin(ang) * L2, sy + Math.cos(ang) * L2 * .8], .7, 4), k: .35 + R() * .4 });
+    }
+    // G: glow in the air (wide, soft); R: the channel, thick at the cloud, thin at the ground
+    x.globalCompositeOperation = "lighter"; x.lineCap = x.lineJoin = "round";
+    const stroke = (pts, w, style, blur) => { x.shadowBlur = blur; x.shadowColor = style; x.strokeStyle = style; x.lineWidth = w;
       x.beginPath(); pts.forEach(([a1, b1], i) => i ? x.lineTo(a1, b1) : x.moveTo(a1, b1)); x.stroke(); };
-    x.lineCap = x.lineJoin = "round";
-    line(path, 6, .16, 22); branches.forEach(b => line(b, 3, .1, 12));      // glow in the rain
-    line(path, 2.4, .9, 8); branches.forEach(b => line(b, 1.3, .6, 5));      // the channel
-    line(path, 1.1, 1, 0);
+    stroke(main, 9, "rgba(0,70,0,1)", 30); stroke(main, 4, "rgba(0,130,0,1)", 10);
+    branches.forEach(b => stroke(b.pts, 6, `rgba(0,${90 * b.k | 0},0,1)`, 18));
+    const n = main.length;
+    for (let i = 1; i < n; i++) stroke([main[i - 1], main[i]], 2.6 - 1.6 * i / n, "rgba(255,0,0,1)", 3);
+    branches.forEach(b => stroke(b.pts, .9, `rgba(${255 * b.k | 0},0,0,1)`, 2));
+    stroke([[gx - 18, gy], [gx + 18, gy]], 3, "rgba(0,120,0,1)", 14);      // where it hits
     tBolt.needsUpdate = true;
     uBoltX.value = x0 / W;
+    return { x0, gx };
   }
   function strike() {
-    drawBolt(); boltLife = 1; flash = 1;
-    strikeQ = [[110, .8], [230, .55]];              // the after-strokes
+    const { gx } = drawBolt();
+    // a cloud-to-ground strike is several return strokes down the same channel
+    const n = 2 + (R() * 3 | 0); strokes = []; let t0 = 0;
+    for (let i = 0; i < n; i++) { strokes.push([t0, i ? .55 + R() * .4 : 1]); t0 += 45 + R() * 110; }
+    boltHold = t0 + 60;
+    const dist = .25 + R() * .75;                     // 0 near … 1 far
+    onThunder?.({ delay: .35 + dist * 2.6, power: 1.1 - dist * .6, pan: (gx / W - .5) * 1.6 });
+  }
+  function cloudFlash() {                             // lightning inside the clouds: no bolt, the deck glows
+    cfx = 300 + R() * 1600; cfy = 10 + R() * 70;
+    cfq = []; let t0 = 0; const n = 1 + (R() * 4 | 0);
+    for (let i = 0; i < n; i++) { cfq.push([t0, .35 + R() * .6]); t0 += 40 + R() * 160; }
+    if (R() < .5) onThunder?.({ delay: 1.2 + R() * 2.5, power: .35 + R() * .3, pan: (cfx / W - .5) * 1.6, soft: true });
   }
   function frame(now) {
     if (!running) return;
@@ -281,11 +334,17 @@ export async function createWeather({ frameUrl, auxUrl }) {
     }
     uIn.value = Math.min(1, uIn.value + dt / 1.1);
     // storm: lightning on its own clock
-    if (cur.storm > .5 && clock > nextStrike) { strike(); nextStrike = clock + 2.2 + R() * 4.5; }
-    strikeQ = strikeQ.filter(([ms, a]) => { if ((ms -= dt * 1000) <= 0) { flash = Math.max(flash, a); boltLife = Math.max(boltLife, a); return false; } return true; })
-      .map(([ms, a]) => [ms - dt * 1000, a]);
-    flash *= Math.exp(-dt * 9); boltLife *= Math.exp(-dt * 6.5);
-    uFlash.value = flash; uBolt.value = boltLife;
+    if (cur.storm > .5 && clock > nextStrike) { strike(); nextStrike = clock + 3 + R() * 6 * (R() < .25 ? .2 : 1); }
+    if (cur.storm > .5 && clock > nextCloud) { cloudFlash(); nextCloud = clock + .7 + R() * 2.6; }
+    const ms = dt * 1000;
+    strokes = strokes.filter(st => (st[0] -= ms) > 0 || ((flash = Math.max(flash, st[1])), (boltLife = Math.max(boltLife, st[1])), false));
+    cfq = cfq.filter(q => (q[0] -= ms) > 0 || ((cfa = Math.max(cfa, q[1])), false));
+    boltHold -= ms;
+    flash *= Math.exp(-dt * 11);
+    boltLife = boltHold > 0 ? Math.max(boltLife * Math.exp(-dt * 16), .18) : boltLife * Math.exp(-dt * 9);   // the channel glows between strokes
+    cfa *= Math.exp(-dt * 10);
+    cool += (flash * .8 - cool) * (1 - Math.exp(-dt * (flash > cool ? 30 : 1.2)));
+    uFlash.value = flash; uBolt.value = boltLife; uCF.value.set(cfx, cfy, cfa); uCool.value = Math.max(0, cool - flash);
     uT.value = clock % 900;
     drift += uWind.value * (cur.gust + .3) * dt; uDrift.value = drift % 5000;
     renderer.render(scene, camera);
@@ -299,10 +358,10 @@ export async function createWeather({ frameUrl, auxUrl }) {
       if (!PRESETS[name]) return false;
       target = structuredClone(PRESETS[name]);
       if (instant) { Object.assign(cur, structuredClone(target)); uIn.value = 1; }
-      if (name === "storm") nextStrike = clock + .9;
+      if (name === "storm") { nextStrike = clock + 1.4; nextCloud = clock + .5; }
       start(); return true;
     },
-    reset() { Object.assign(cur, structuredClone(PRESETS.clear)); target = structuredClone(PRESETS.clear); uIn.value = 0; flash = boltLife = 0; },
+    reset() { Object.assign(cur, structuredClone(PRESETS.clear)); target = structuredClone(PRESETS.clear); uIn.value = 0; flash = boltLife = cfa = cool = 0; strokes = []; cfq = []; },
     setWind(v) { uWind.value = v; },
     setAmount(v) { uAmt.value = v; },
     strike() { strike(); },
