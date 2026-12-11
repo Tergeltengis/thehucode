@@ -259,6 +259,45 @@
   #continue { position: fixed; right: 40px; bottom: 96px; z-index: 15; opacity: 0; transform: translateY(14px); pointer-events: none; transition: all .5s; }
   #continue.show { opacity: 1; transform: none; pointer-events: auto; }
 
+  /* short screens: the lesson grows up from the timeline, so it has to fit under the header */
+  @media (max-height: 640px) {
+    .dialog { font-size: 15px; line-height: 1.6; min-height: 0; padding-bottom: 12px; }
+    .tab { padding: 9px 24px; font-size: 14px; }
+    .editor { font-size: 13.5px; line-height: 1.7; }
+    .gutter { padding: 8px 10px; }
+    .code { padding: 8px 20px 10px; }
+    .hint.open { max-height: 110px; overflow-y: auto; }
+  }
+  @media (max-height: 560px) {
+    #intro .content { padding-bottom: 44px; }
+    #intro h1 { font-size: clamp(40px, 16vh, 150px); }
+    #intro .kicker { font-size: 10px; letter-spacing: .3em; margin-bottom: 8px; }
+    #intro .lede { font-size: 13px; line-height: 1.6; margin: 10px auto 14px; max-width: 660px; }
+    #intro .btn { font-size: 16px; padding: 9px 30px; }
+    #intro .small { margin-top: 6px; }
+    #intro .frame { inset: 16px 16px 34px; }
+    .credit { bottom: 10px; font-size: 9px; }
+  }
+  @media (max-height: 480px) {
+    header { padding-top: 12px; padding-bottom: 12px; }
+    .lesson { bottom: 66px; width: min(560px, 100%); }
+    #timeline { bottom: 8px; height: 50px; }
+    .dialog { font-size: 13px; line-height: 1.5; padding: 0 22px 8px; }
+    .tab { padding: 6px 20px; font-size: 13px; border-bottom-width: 2px; }
+    .tab small { font-size: 10px; }
+    .run { padding: 3px 10px; font-size: 11px; }
+    .editor { font-size: 12.5px; line-height: 1.55; }
+    .gutter { padding: 6px 8px; min-width: 42px; }
+    .code { padding: 6px 18px 8px; }
+    .help { width: 18px; height: 18px; font-size: 11px; }
+    .hint.open { max-height: 80px; }
+  }
+  @media (max-height: 380px) {
+    .lesson { width: min(500px, 100%); }
+    .dialog { font-size: 12px; line-height: 1.45; }
+    .editor { font-size: 11.5px; line-height: 1.45; }
+  }
+
   @media (max-width: 860px) {
     .code { font-size: 12px; }
     #continue { bottom: auto; top: 76px; right: 16px; }
