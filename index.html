@@ -4,6 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>HU Code — The First Codable Steppe</title>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+  "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+  "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js"
+} }
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Oswald:wght@500;700&display=swap" rel="stylesheet" />
 <style>
@@ -33,6 +40,32 @@
   .still.now { transition: none; }
   .still.fxl { mix-blend-mode: screen; z-index: 2; }
   .still.tx { z-index: 3; opacity: 1; transition: none; }
+  .still.wx { z-index: 2; opacity: 1; transition: opacity .9s ease; }
+  .still.wx.off { opacity: 0; }
+  /* weather tools, top right (Nature stop) */
+  #wxp { position: fixed; top: 74px; right: 32px; z-index: 39; width: 252px; padding: 14px 14px 12px; border-radius: 16px;
+         background: rgba(12,10,8,.52); border: 1px solid rgba(244,230,200,.16); backdrop-filter: blur(14px) saturate(1.2);
+         box-shadow: 0 18px 50px rgba(0,0,0,.35); opacity: 0; transform: translateY(-8px); pointer-events: none;
+         transition: opacity .5s ease, transform .5s cubic-bezier(.2,.7,.2,1); }
+  #wxp.show { opacity: 1; transform: none; pointer-events: auto; transition-delay: 1.2s; }
+  body:not(.paused) #wxp { opacity: 0; pointer-events: none; transition-delay: 0s; }
+  #wxp .wxh { display: flex; justify-content: space-between; align-items: center; font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
+  #wxp .wxh em { font-style: normal; letter-spacing: .12em; color: rgba(244,230,200,.55); border: 1px solid rgba(244,230,200,.2); border-radius: 99px; padding: 2px 8px; }
+  #wxp .wxg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+  #wxp .wxb { display: grid; justify-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 10px; border: 1px solid rgba(244,230,200,.12);
+              background: rgba(255,255,255,.03); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: rgba(244,230,200,.75); transition: all .2s; }
+  #wxp .wxb i { font-style: normal; font-size: 17px; line-height: 1; color: var(--ink); }
+  #wxp .wxb:hover { border-color: rgba(232,181,74,.6); color: var(--ink); }
+  #wxp .wxb.on { border-color: var(--gold); background: rgba(232,181,74,.14); color: var(--gold); }
+  #wxp .wxb.on i { color: var(--gold); }
+  #wxp label { display: grid; grid-template-columns: 62px 1fr 38px; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: rgba(244,230,200,.7); margin: 6px 0; }
+  #wxp label b { font-weight: 400; text-align: right; color: var(--ink); }
+  #wxp input[type=range] { -webkit-appearance: none; appearance: none; height: 2px; background: rgba(244,230,200,.25); border-radius: 2px; }
+  #wxp input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); cursor: pointer; }
+  #wxp input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--gold); }
+  #wxp .wxs { width: 100%; margin-top: 8px; padding: 7px 0; border-radius: 99px; border: 1px solid rgba(244,230,200,.25); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; }
+  #wxp .wxs:hover { border-color: var(--gold); color: var(--gold); }
+  #wxp .wxs:disabled { opacity: .35; pointer-events: none; }
   #dye { position: absolute; inset: 0; mix-blend-mode: color; opacity: 0; transition: opacity 1.4s ease, background 1s; pointer-events: none; }
   #shade { position: absolute; inset: 0; pointer-events: none; transition: opacity 1s;
            background: linear-gradient(90deg, rgba(0,0,0,.7) 0%, rgba(0,0,0,.15) 45%, rgba(0,0,0,0) 70%); opacity: 0; }
@@ -211,6 +244,13 @@
     <button class="pill" id="mute">Sound: on</button>
   </div>
 </header>
+<aside id="wxp" aria-label="Weather tools">
+  <div class="wxh"><span>Sky tools</span><em id="wxbk">loading…</em></div>
+  <div class="wxg" id="wxg"></div>
+  <label>Intensity <input type="range" id="wxAmt" min="0" max="150" value="100"/><b id="wxAmtV">100%</b></label>
+  <label>Wind <input type="range" id="wxWind" min="-100" max="100" value="25"/><b id="wxWindV">E 25</b></label>
+  <button class="wxs" id="wxStrike">⚡ Call lightning</button>
+</aside>
 
 <div id="timeline">
   <button class="ctl" id="playBtn" title="Play / pause (space)">
@@ -335,7 +375,7 @@ const STOPS = [
     ],
     placeholder: "_______",
     suggestKind: "weather",
-    hint: "<b>scene.sky</b> is an object, and <b>weather</b> is one of its properties. Setting it re-grades every pixel of the land, repaints the sky, then animates rain, snow or lightning on top about 60 times a second. Try <b>rain</b>, <b>snow</b>, <b>storm</b>, <b>fog</b>, <b>sunset</b>, <b>night</b> or <b>clear</b>.",
+    hint: "<b>scene.sky</b> is an object, and <b>weather</b> is one of its properties. Setting it hands a new set of numbers to a GPU shader (three.js, WebGPU or WebGL2) that re-lights every pixel 60 times a second, using a depth map of the canyon: fog thickens with distance, rain falls in layers, snow settles on the ledges. Try <b>rain</b>, <b>snow</b>, <b>storm</b>, <b>fog</b>, <b>sunset</b>, <b>night</b> or <b>clear</b>, or use the <b>Sky tools</b> at the top right.",
     fail: "The sky doesn't know that one. Try rain, snow, storm, fog, sunset or night.",
     success: v => ({
       rain: "Rain on the red canyon. The rocks go dark and wet. Try another sky, or ride on.",
@@ -560,6 +600,7 @@ function enterStop(i) {
   document.querySelectorAll(".star")[i]?.classList.add("done");
   $("continue").classList.remove("show");
   STOPS[i].onEnter?.();
+  wxShowPanel(STOPS[i].suggestKind === "weather");
   stopIntro(i);
   renderLesson(i);
 }
@@ -568,7 +609,8 @@ function resume() {
   held = false; closeSuggest();
   const box = $("frames"), top = [...box.querySelectorAll(".still.img")].pop(), name = STOPS[current].name;
   let snap = null;
-  if (top) {                                     // what's on screen now (paint + weather), to transition away from
+  if (wxName && wxEngine?.canvas.isConnected) snap = wxEngine.grab();   // the live GPU sky
+  else if (top) {                                // what's on screen now (paint + weather), to transition away from
     snap = document.createElement("canvas"); snap.width = top.width; snap.height = top.height;
     const x = snap.getContext("2d"); x.drawImage(top, 0, 0);
     const f = box.querySelector(".fxl"); if (f) { x.globalCompositeOperation = "screen"; x.drawImage(f, 0, 0); }
@@ -576,7 +618,8 @@ function resume() {
   clearEffects();
   if (snap) {
     txRun(snap, name, -1, 1050).then(done => { if (done) txHide(); });
-    box.querySelectorAll(".still:not(.tx)").forEach(c => c.remove());   // the transition canvas carries the picture now
+    box.querySelectorAll(".still:not(.tx):not(.wx)").forEach(c => c.remove());   // the transition canvas carries the picture now
+    if (wxEngine) { wxEngine.stop(); wxEngine.canvas.remove(); }
   }
   document.querySelectorAll(".star").forEach(s => s.classList.remove("on"));
   $("continue").classList.remove("show");
@@ -602,18 +645,20 @@ function finish() {
 
 /* a small picture of the frame as it looks right now (paint + weather) */
 function snapshot() {
-  const box = $("frames"), imgs = box.querySelectorAll(".still.img"), top = imgs[imgs.length - 1];
+  const box = $("frames"), imgs = box.querySelectorAll(".still.img");
+  const top = wxName && wxEngine?.canvas.isConnected ? wxEngine.grab() : imgs[imgs.length - 1];
   if (!top) return null;
   const c = document.createElement("canvas"); c.width = 690; c.height = 230;
   const x = c.getContext("2d"), sw = top.width, sh = Math.round(top.width / 3), sy = Math.max(0, (top.height - sh) / 2);
   x.drawImage(top, 0, sy, sw, sh, 0, 0, 690, 230);
   const f = box.querySelector(".fxl");
-  if (f) { x.globalCompositeOperation = "screen"; x.drawImage(f, 0, sy, sw, sh, 0, 0, 690, 230); }
+  if (f && !wxName) { x.globalCompositeOperation = "screen"; x.drawImage(f, 0, sy, sw, sh, 0, 0, 690, 230); }
   return c.toDataURL("image/jpeg", 0.85);
 }
 
 function clearEffects() {
   txToken++; txHide();
+  wxShowPanel(false); wxOff();
   stopOutro();
   $("fx").style.filter = "";
   $("dye").style.opacity = 0;
@@ -1276,10 +1321,46 @@ function weatherPixels(name) {
   }
   return out;
 }
+/* the GPU weather engine (weather.js: three.js WebGPU / WebGL2). Loaded when the Nature stop starts. */
+let wxEngine = null, wxLoading = null, wxName = null;
+function getWx() {
+  if (!wxLoading) wxLoading = import("./weather.js")
+    .then(m => m.createWeather({ frameUrl: STOPS[1].frame, auxUrl: "assets/canyon-aux.png" }))
+    .then(e => { wxEngine = e; e.canvas.className = "still wx"; $("wxbk").textContent = e.backend; return e; })
+    .catch(err => { console.warn("GPU weather unavailable, using the 2D painter", err); $("wxbk").textContent = "Canvas 2D"; return null; });
+  return wxLoading;
+}
 async function setWeather(name) {
-  await loadFrame(STOPS[current]);
+  const i = current;
+  await loadFrame(STOPS[i]);
+  const e = await getWx();
+  if (mode !== "paused" || current !== i) return;
+  wxPanelSync(name);
+  if (e) {
+    const box = $("frames");
+    box.querySelector(".fxl")?.getContext("2d").clearRect(0, 0, still.w, still.h);
+    animToken++;                                         // stop any 2D weather loop
+    if (!e.canvas.isConnected || e.canvas.classList.contains("off")) {
+      e.reset(); e.canvas.classList.remove("off");
+      box.insertBefore(e.canvas, box.querySelector(".tx"));
+    }
+    e.set(name); wxName = name;
+    $("wxStrike").disabled = false;
+    return;
+  }
   const token = present(weatherPixels(name), "fade");
   weatherFx(name, token);
+}
+function wxPanelSync(name) { $("wxg").querySelectorAll(".wxb").forEach(b => b.classList.toggle("on", b.dataset.v === name)); }
+function wxShowPanel(on) {
+  $("wxp").classList.toggle("show", on);
+  if (on) { wxPanelSync(null); getWx(); }
+}
+function wxOff() {                                       // fade the GPU sky away (resume, jump, stop)
+  wxName = null;
+  const e = wxEngine; if (!e || !e.canvas.isConnected) return;
+  e.canvas.classList.add("off");
+  setTimeout(() => { if (e.canvas.classList.contains("off")) { e.stop(); e.canvas.remove(); } }, 950);
 }
 let fogTex = null;
 function weatherFx(name, token) {
@@ -1384,8 +1465,8 @@ function hideFrame() {
   animToken++;                                   // stops any paint or weather animation
   $("fx").style.visibility = "";                 // video back under the fading frame
   const box = $("frames");
-  [...box.children].forEach(c => c.classList.contains("tx") || c.classList.remove("show"));
-  setTimeout(() => { if (mode !== "paused") [...box.children].forEach(c => c.classList.contains("tx") || c.remove()); }, 1000);
+  [...box.children].forEach(c => c.classList.contains("tx") || c.classList.contains("wx") || c.classList.remove("show"));
+  setTimeout(() => { if (mode !== "paused") [...box.children].forEach(c => c.classList.contains("tx") || c.classList.contains("wx") || c.remove()); }, 1000);
 }
 
 /* ================= dust motes during stops ================= */
@@ -1417,6 +1498,15 @@ $("stopBtn").onclick = stopAll;
 addEventListener("keydown", e => {
   if (e.code === "Space" && document.activeElement?.tagName !== "INPUT") { e.preventDefault(); togglePlay(); }
 });
+/* weather tools: the panel writes the code, the code drives the sky */
+(() => {
+  $("wxg").innerHTML = SUGGEST.weather.map(o => `<button class="wxb" data-v="${o.v}" title="sky.weather = '${o.v}'"><i>${o.icon}</i>${o.v}</button>`).join("");
+  $("wxg").onclick = ev => { const b = ev.target.closest(".wxb"); if (b && mode === "paused") pickSuggest(b.dataset.v); };
+  $("wxAmt").oninput = ev => { const v = +ev.target.value; $("wxAmtV").textContent = v + "%"; wxEngine?.setAmount(v / 100); };
+  $("wxWind").oninput = ev => { const v = +ev.target.value; $("wxWindV").textContent = (v < 0 ? "W " : v > 0 ? "E " : "") + Math.abs(v); wxEngine?.setWind(v / 100); };
+  $("wxStrike").onclick = () => { if (!wxName) pickSuggest("storm"); else wxEngine?.strike(); };
+})();
+
 $("skip").onclick = () => {
   if (next < STOPS.length) player.seekTo(STOPS[next].at - 3, true);
   else player.seekTo(player.getDuration() - 2, true);
